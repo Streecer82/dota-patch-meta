@@ -177,6 +177,7 @@ models:
                 values: [1, 2, 22]
               config:
                 severity: warn
+                
   - name: stg_opendota__match_players
     description: >
       One row per match ID, player_slot.
@@ -318,6 +319,7 @@ models:
         description: Seconds from the start of the match; negative = bought before the horn.
         data_tests:
           - not_null
+
   - name: stg_opendota__match_objectives
     description: >
       One row per objective event per match (first blood, buildings, Roshan,
