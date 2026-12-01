@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: dim_patches
+    description:  >
+      One row per patch, with the window each patch was live for. Every patch
+      is included; is_in_scope marks the five analysed (7.37-7.41, D1).
+    columns:
+      - name: patch_id
+        description: OpenDota's patch ID (e.g. 56 = 7.37).
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: patch_name
+        description: Patch version as players know it (e.g. 7.37).
+      - name: valid_from_utc
+        description: Release time (UTC). Start of the patch's window.
+      - name: valid_to_utc
+        description: >
+          Next patch's release time (UTC); NULL for the current patch. Windows are
+          half-open: a time t is in the patch when valid_from_utc <= t < valid_to_utc.
+      - name: is_current
+        description: True for the latest patch only.
+      - name: is_in_scope
+        description: True for patches 56-60 (7.37-7.41), the patches analysed.
+      - name: previous_patch_id
+        description: The patch released before this one; NULL for the first patch.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: days_live
+        description: Calendar days from release to the next release, or to today for the current patch.
