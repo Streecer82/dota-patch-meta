@@ -33,3 +33,27 @@ models:
                 field: patch_id
       - name: days_live
         description: Calendar days from release to the next release, or to today for the current patch.
+
+  - name: dim_heroes
+    description:  >
+      One row per hero, with the primary_attribute decoded to word eg. str = Strength
+    columns:
+      - name: hero_id
+        description: OpenDota's Hero ID, eg. 155 = Largo
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: hero_name
+        description: Hero's name the player sees
+      - name: hero_internal_name
+        description: Hero's name the internal system uses
+      - name: primary_attribute
+        description: Hero's primary attribute (Strength, Agility, Intelligence or Universal), decoded from str / agi / int / all.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Strength', 'Agility', 'Intelligence', 'Universal']
+      - name: attack_type
+        description: attack style of melee or ranged
