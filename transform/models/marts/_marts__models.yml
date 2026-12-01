@@ -57,3 +57,33 @@ models:
                 values: ['Strength', 'Agility', 'Intelligence', 'Universal']
       - name: attack_type
         description: attack style of melee or ranged
+
+  - name: dim_items
+    description: >
+      One row per item ID: every item in the current item list, plus IDs that
+      appear in final items but are missing from that list (retired items),
+      named 'Unknown Item (ID n)' with is_known = false. Items without a
+      display name use their key as the name.
+    columns:
+      - name: item_id
+        description: OpenDota's item ID (eg. 38 = Clarity)
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: item_key
+        description: varchar descriptor used to match on stg_opendota__player_purchases
+        data_tests:
+          - unique
+      - name: item_name
+        description: Name of item the player sees
+        data_tests:
+          - not_null
+      - name: item_cost
+        description: Current gold cost (as of the latest load, not per patch). NULL for unknown items.
+      - name: is_recipe
+        description: subcategory of item identified by item_key starting with recipe
+      - name: is_known
+        description: > 
+          true for all item in the stg_opendota__items and false for ones missing from there 
+          and showing in stg_opendota__player_final_items
