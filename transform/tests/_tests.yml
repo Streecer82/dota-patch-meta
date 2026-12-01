@@ -1,0 +1,14 @@
+version: 2
+
+data_tests:
+  - name: assert_dim_patches_windows_are_contiguous
+    description: >
+      Each patch's window ends exactly when the next patch's begins (no gaps or
+      overlaps). A regression test: dim_patches builds valid_to_utc from the
+      next release, so this guards against future changes to that logic.
+
+  - name: assert_dim_patches_one_current
+    description: Exactly one patch has is_current = true (catches zero as well as several).
+
+  - name: assert_dim_date_has_every_day
+    description: dim_date has exactly one row per day from 2024-08-01 to today; catches days dropped by the patch join.

@@ -86,6 +86,8 @@ The `/explorer` endpoint (SQL against OpenDota's database) is deliberately not u
 | Match staging (Stage 6) | 6,260 matches with details; `stg_opendota__matches` builds in about 3.5 s with `json_transform`. Every match has exactly 10 players. No player has a null `account_id` |
 | Items in matches (Stage 6) | None of the 10 unnamed items appears in final items or purchases, so null item names can't reach a report. Every purchased `item_key` exists in the current item list. 11 final-item rows (IDs 159, 597, 1807, mostly backpack slots, all in 7.37-7.38 or outside the sample) have IDs missing from the current list: likely retired items. `dim_items` needs an 'Unknown item' fallback (Stage 7) |
 | Staging build (Stage 6) | 13 models (6 views: reference and list models; 7 tables: base and match-detail models) and 72 tests build in about 30 s. Expected warnings only: 10 null item names, 11 unknown final-item IDs |
+| Dimensions (Stage 7) | `dim_items`: 504 items, 3 unknown (retired IDs), 85 recipes. `dim_date`: 853 days (2024-08-01 to 2026-12-01). Every hero and item ID used in staging exists in the dimensions |
+| Patch length (Stage 7) | Days live: 7.37 202, 7.38 92, 7.39 208, 7.40 98, 7.41 252 (still current). Listed matches per day: about 80-86 for 7.37-7.40, so match counts scale with patch length (the reason the sample is stratified). 7.41 is about 39 a day (9,146 listed in its first 233 days): roughly half the earlier rate, cause unknown (fewer tournaments, or recent matches listed late) |
 | Rate limits | Response headers report 60 calls per minute and a daily allowance above 2,700. Repeated 429s occurred during the backfill even at one call every 2 seconds; the resumable design allowed it to finish over several runs |
 | Parsing | All 10 sampled (recent) matches have `objectives` and `teamfights`; all players have a non-empty `purchase_log`. Coverage for older matches to be measured in Stage 5 |
 | Objectives | Each event has time, type, key, player_slot and a slot for the victim |
@@ -156,9 +158,9 @@ Raw layer principles:
 | Model | Grain | Notes |
 |---|---|---|
 | `dim_heroes` | One row per hero | |
-| `dim_patches` | One row per patch | `valid_from` = release date, `valid_to` = next release (half-open), `is_current` |
-| `dim_items` | One row per item | Name, cost, category |
-| `dim_date` | One row per day | |
+| `dim_patches` | One row per patch | `valid_from_utc` = release, `valid_to_utc` = next release (half-open, NULL for current), `is_current`, `is_in_scope`, `previous_patch_id`, `days_live` |
+| `dim_items` | One row per item ID (known items plus IDs seen in matches but missing from the item list) | Name (with fallbacks), cost, is_recipe, is_known |
+| `dim_date` | One row per day | From 2024-08-01; calendar attributes and the patch live that day |
 
 ### Facts
 
@@ -233,7 +235,7 @@ Each stage on its own Git branch, merged with a pull request.
 | 4 | Ingestion part 1: reference data (heroes, patches, items) and the full match list since 2024-08-01, with paging, into DuckDB raw (done) |
 | 5 | Ingestion part 2: count matches per patch, draw the sample, fetch match details (rate limiting, retries, resumable) (done; daily collection of new matches moved to Stage 11, see D8) |
 | 6 | dbt sources and staging, including JSON unnesting, with tests (done) |
-| 7 | Dimensions |
+| 7 | Dimensions (done) |
 | 8 | Facts |
 | 9 | Reporting models |
 | 10 | Incremental models |
@@ -255,3 +257,4 @@ Each stage on its own Git branch, merged with a pull request.
 | D7 | Player SCD Type 2 dimension | Deferred: not needed by the chosen questions |
 | D8 | New matches after the backfill | Deferred to Stage 11: decide whether new matches are added in full (flagged as not sampled) or sampled per patch. If new matches are tier-filtered, add the same league `relationships` test as in D4 |
 | D9 | Game mode | Decided 2026-11-19: Captains Mode only (`game_mode = 2`) for every question, so all reports share one set of matches. Filtered in the facts (sampled and Captains Mode), not in staging. No top-up: 941-994 matches per patch. Facts test that Captains Mode matches have exactly 10 picks (error) and at most 14 bans |
+| D10 | History of hero and item attributes | Deferred: dimensions are Type 1 (current names and costs). OpenDota's constants have no history; raw keeps every load from 2026-11-12, so a dbt snapshot could build Type 2 history from Stage 11 onwards if a question needs it (e.g. item cost per patch) |

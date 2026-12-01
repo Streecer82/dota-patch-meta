@@ -1,0 +1,119 @@
+version: 2
+
+models:
+  - name: dim_patches
+    description:  >
+      One row per patch, with the window each patch was live for. Every patch
+      is included; is_in_scope marks the five analysed (7.37-7.41, D1).
+    columns:
+      - name: patch_id
+        description: OpenDota's patch ID (e.g. 56 = 7.37).
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: patch_name
+        description: Patch version as players know it (e.g. 7.37).
+      - name: valid_from_utc
+        description: Release time (UTC). Start of the patch's window.
+      - name: valid_to_utc
+        description: >
+          Next patch's release time (UTC); NULL for the current patch. Windows are
+          half-open: a time t is in the patch when valid_from_utc <= t < valid_to_utc.
+      - name: is_current
+        description: True for the latest patch only.
+      - name: is_in_scope
+        description: True for patches 56-60 (7.37-7.41), the patches analysed.
+      - name: previous_patch_id
+        description: The patch released before this one; NULL for the first patch.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: days_live
+        description: Calendar days from release to the next release, or to today for the current patch.
+
+  - name: dim_heroes
+    description:  >
+      One row per hero, with the primary_attribute decoded to word eg. str = Strength
+    columns:
+      - name: hero_id
+        description: OpenDota's Hero ID, eg. 155 = Largo
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: hero_name
+        description: Hero's name the player sees
+      - name: hero_internal_name
+        description: Hero's name the internal system uses
+      - name: primary_attribute
+        description: Hero's primary attribute (Strength, Agility, Intelligence or Universal), decoded from str / agi / int / all.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Strength', 'Agility', 'Intelligence', 'Universal']
+      - name: attack_type
+        description: attack style of melee or ranged
+
+  - name: dim_items
+    description: >
+      One row per item ID: every item in the current item list, plus IDs that
+      appear in final items but are missing from that list (retired items),
+      named 'Unknown Item (ID n)' with is_known = false. Items without a
+      display name use their key as the name.
+    columns:
+      - name: item_id
+        description: OpenDota's item ID (eg. 38 = Clarity)
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: item_key
+        description: varchar descriptor used to match on stg_opendota__player_purchases
+        data_tests:
+          - unique
+      - name: item_name
+        description: Name of item the player sees
+        data_tests:
+          - not_null
+      - name: item_cost
+        description: Current gold cost (as of the latest load, not per patch). NULL for unknown items.
+      - name: is_recipe
+        description: subcategory of item identified by item_key starting with recipe
+      - name: is_known
+        description: > 
+          true for all item in the stg_opendota__items and false for ones missing from there 
+          and showing in stg_opendota__player_final_items
+
+  - name: dim_date
+    description: > 
+      one row per date, with the patch that was live on that date. The patch is determined by valid_from_utc <= date_day < valid_to_utc.
+      The patch_id is NULL for dates before the first patch. the dates are generated from the earliest patch release to the current date.
+    columns:
+      - name: date_day
+        description: The date in UTC, with time set to 00:00:00
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: year
+        description: The year of the date_day
+      - name: month
+        description: The month of the date_day
+      - name: month_name
+        description: The month name of the date_day
+      - name: day_of_week_name
+        description: The day of the week name of the date_day
+      - name: day_of_month
+        description: The day of the month of the date_day
+      - name: is_weekend
+        description: True if the date_day is Saturday or Sunday
+      - name: iso_week
+        description: The ISO week number of the date_day
+      - name: patch_id
+        description: The patch that was live on the date_day, determined by valid_from_utc <= date_day < valid_to_utc.
+        data_tests:
+          - not_null
