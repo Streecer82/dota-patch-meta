@@ -87,3 +87,33 @@ models:
         description: > 
           true for all item in the stg_opendota__items and false for ones missing from there 
           and showing in stg_opendota__player_final_items
+
+  - name: dim_date
+    description: > 
+      one row per date, with the patch that was live on that date. The patch is determined by valid_from_utc <= date_day < valid_to_utc.
+      The patch_id is NULL for dates before the first patch. the dates are generated from the earliest patch release to the current date.
+    columns:
+      - name: date_day
+        description: The date in UTC, with time set to 00:00:00
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: year
+        description: The year of the date_day
+      - name: month
+        description: The month of the date_day
+      - name: month_name
+        description: The month name of the date_day
+      - name: day_of_week_name
+        description: The day of the week name of the date_day
+      - name: day_of_month
+        description: The day of the month of the date_day
+      - name: is_weekend
+        description: True if the date_day is Saturday or Sunday
+      - name: iso_week
+        description: The ISO week number of the date_day
+      - name: patch_id
+        description: The patch that was live on the date_day, determined by valid_from_utc <= date_day < valid_to_utc.
+        data_tests:
+          - not_null
