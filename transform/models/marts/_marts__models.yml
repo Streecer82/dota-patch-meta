@@ -201,3 +201,66 @@ models:
           events). Unparsed matches have no objectives or purchase logs, so
           exclude them from objective and purchase metrics only; their result,
           duration and player stats are still valid.
+
+  - name: fct_player_match_stats
+    description: >
+      One row per player per in-scope match: the player's hero, side, result
+      and end-of-match stats. Exactly 10 rows per match, 5 per side.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - player_slot
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: player_slot
+        description: >
+          Player's slot: 0-4 = Radiant, 128-132 = Dire (128 marks the Dire side,
+          the last digit is the position). Unique within a match.
+        data_tests:
+          - not_null
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: account_id
+        description: OpenDota's Account ID (from the match). No account dimension table.
+      - name: side
+        description: The side the player was on, radiant or dire. determined by is_radiant
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['radiant', 'dire']
+      - name: is_win
+        description: True if the player's side won (is_radiant = is_radiant_win); null only if the match has no result.
+        data_tests:
+          - not_null
