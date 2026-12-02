@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: int_matches_in_scope
+    description: >
+      One row per in-scope match: sampled (stg_opendota__match_sample) and
+      Captains Mode (game_mode = 2, decision D9). Every fact inner-joins to
+      this model, so the scope rule lives in one place.
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: patch_id
+        description: OpenDota's Patch ID (from the sample)
+        data_tests:
+          - not_null
+      - name: started_at_utc
+        description: The UTC timestamp of when the match started
+        data_tests:
+          - not_null
