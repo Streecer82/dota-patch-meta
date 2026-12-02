@@ -264,3 +264,71 @@ models:
         description: True if the player's side won (is_radiant = is_radiant_win); null only if the match has no result.
         data_tests:
           - not_null
+
+  - name: fct_picks_bans
+    description: >
+       One row per pick or ban per in-scope match. Captains Mode drafts have
+       10 picks (5 per side) and up to 14 bans; a few matches have 13 bans,
+       most likely a ban skipped when a captain ran out of time.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - pick_ban_order
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: pick_ban_order
+        description: >
+          The order of the pick or ban in the draft, starting at 0. Unique within a match.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: side
+        description: Side that made the pick or ban (radiant or dire), from the draft's team number (0 = Radiant).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['radiant', 'dire']
+      - name: is_pick
+        description: True if the row is a pick, false if it's a ban
+        data_tests:
+          - not_null
+      - name: is_win
+        description: >
+          True if the side that made this pick or ban won the match
+          (side = winning_side). For a ban, it describes the banning side's
+          result, not the banned hero. Hero win rate (Q1) uses picks only.
+        data_tests:
+          - not_null
