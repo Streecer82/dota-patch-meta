@@ -1,7 +1,7 @@
 version: 2
 
 data_tests:
-  - name: assert_dim_patches_windows_are_contiguous
+  - name: assert_dim_patches_windows_are_contagious
     description: >
       Each patch's window ends exactly when the next patch's begins (no gaps or
       overlaps). A regression test: dim_patches builds valid_to_utc from the
