@@ -20,7 +20,7 @@ matches as (
 		dire_score,
 		is_parsed,
 		league_id
-	from main_staging.stg_opendota__matches
+	from {{ ref('stg_opendota__matches')}}
 
 ),
 
@@ -28,7 +28,7 @@ leagues as (
 
 	select 
 		*
-	from main_staging.stg_opendota__leagues
+	from {{ ref('stg_opendota__leagues')}}
 
 ),
 
