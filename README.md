@@ -17,10 +17,10 @@ It answers four questions for each patch from 7.37 (August 2024) to 7.41 (curren
 |---|---|---|
 | 1-3 | Setup, plan, API exploration | Done |
 | 4-5 | Ingestion: reference data, match list, sample, match details | Done |
-| 6 | dbt staging (13 models, 72 tests) | Done |
-| 7 | Dimensions | Done |
-| 8 | Facts | In progress |
-| 9 | Reporting models (answers to Q1-Q4) | Planned |
+| 6 | dbt staging: 13 models | Done |
+| 7 | Dimensions: patches, heroes, items, date | Done |
+| 8 | Facts: six fact tables and the scope model | Done |
+| 9 | Reporting models (answers to Q1-Q4) | In progress |
 | 10-11 | Incremental models, GitHub Actions | Planned |
 | 12 | Documentation, dashboard | Planned |
 
@@ -35,9 +35,11 @@ DuckDB  raw_opendota        raw JSON responses + load metadata, append-only
      ▼
         main_staging        one model per entity: typed, renamed, deduplicated, unnested
      ▼
+        main_intermediate   the analysis scope, defined once
+     ▼
         main_marts          dimensions and facts (star schema)
      ▼
-        reporting           one table per question (Stage 9)
+        main_reports        one table per question (Stage 9)
 ```
 
 **Raw layer principles:** every API response is stored unchanged as JSON, with when it was loaded, the endpoint and the request parameters. Raw tables are append-only, so the warehouse can be rebuilt without calling the API again. All reshaping happens in dbt.
@@ -46,13 +48,15 @@ DuckDB  raw_opendota        raw JSON responses + load metadata, append-only
 
 - **Match list:** every professional match since 2024-08-01 (about 58,000), paged back through `/proMatches`.
 - **Sample:** full match detail is one API call per match, and the free tier allows about 2,000-3,000 calls a day. So the project uses a **stratified, reproducible sample**: 1,000 matches per patch, drawn with a fixed seed from an `md5` hash of the match ID, so the same seed always gives the same sample.
-- **Scope:** premium and professional leagues only (amateur and excluded tiers removed), and **Captains Mode only**, the competitive draft format. That leaves 941-994 matches per patch. Every rate in the reports shows the number of matches it's based on.
+- **Scope:** premium and professional leagues only, and **Captains Mode only**, the competitive draft format. That leaves **4,857 matches**: 941 to 994 per patch. Every rate in the reports shows the number of matches it's based on.
 
 Patches ran very different lengths (92 to 252 days), and listed matches scale with length (about 80 a day). Without stratifying, a random sample would be dominated by the longest patches.
 
 ## Data model
 
 **Staging** (`models/staging/opendota/`): one model per entity, from `stg_opendota__heroes` to `stg_opendota__player_purchases`. A base model keeps the latest response per match once, so every match-detail model starts from the same rows.
+
+**Intermediate** (`models/intermediate/`): `int_matches_in_scope` holds the in-scope match IDs (sampled and Captains Mode). Every fact inner-joins to it, so the scope rule lives in one place.
 
 **Dimensions** (`models/marts/`):
 
@@ -63,7 +67,28 @@ Patches ran very different lengths (92 to 252 days), and listed matches scale wi
 | `dim_items` | One row per item ID | Includes retired IDs seen in matches, as "Unknown Item" rows |
 | `dim_date` | One row per day | Calendar attributes and the patch live that day |
 
-**Facts** (Stage 8): matches, picks and bans, player match stats, final items, purchases, objectives.
+**Facts** (`models/marts/`):
+
+| Model | Grain |
+|---|---|
+| `fct_matches` | One row per match: result, duration, scores, league |
+| `fct_player_match_stats` | One row per player per match |
+| `fct_picks_bans` | One row per pick or ban |
+| `fct_player_final_items` | One row per filled item slot at the end of a match |
+| `fct_item_purchases` | One row per purchase |
+| `fct_match_objectives` | One row per objective event (buildings, first blood, Roshan, Tormentor) |
+
+Every fact carries `match_id`, `patch_id` and `date_day`, and every key is tested against its dimension.
+
+## Testing
+
+Tests run at every layer with `dbt build`, each model's tests straight after the model:
+
+- **Grain:** every model's key is tested for uniqueness (composite keys with `dbt_utils.unique_combination_of_columns`).
+- **Integrity:** every fact key has a `relationships` test to its dimension, so reports can inner-join safely.
+- **Business rules** as singular tests: every match has exactly 10 players (5 per side); every Captains Mode draft has 10 picks and at most 14 bans; every patch keeps at least 900 matches in scope; `dim_date` has one row per day; patch windows are contiguous with exactly one current patch.
+- **Reconciliation:** player kills never exceed their side's score (holds in all 4,857 matches).
+- **Known gaps as warnings:** 10 internal items without display names, and 11 final-inventory rows with retired item IDs. Both are explained, and neither reaches a report.
 
 ## Engineering notes
 
@@ -72,7 +97,9 @@ A few problems worth recording, and how they were solved:
 - **Out of memory unnesting a large JSON array.** The leagues response holds 10,414 leagues in one document. A lateral join (`from t, unnest(t.response::json[])`) carried the whole document onto every row and used 25 GB. Unnesting in the `select` list fixed it.
 - **Out of memory parsing match documents.** Each match is about 282 KB of JSON. Extracting about 14 fields with separate `->>` calls ran out of memory even with a 16 GB cap. Parsing each document once with `json_transform` brought the model to 3.5 seconds.
 - **A second game mode hidden in the data.** Some "pro" matches were All Pick or All Draft, where bans are player nominations rather than a captain's choice. They were found by checking that every match had 24 picks and bans, and excluded (decision D9).
-- **Tests can't see missing rows.** An inner join to the patch windows silently dropped every day of the current patch (whose window has no end). A singular test now checks `dim_date` has one row per day.
+- **Tests can't see missing rows.** An inner join to the patch windows silently dropped every day of the current patch (whose window has no end). Count-based tests now start from the parent table (every match, every in-scope patch, every day), so a missing child fails instead of being skipped.
+- **Fan-out.** Joining objectives to the player fact on `match_id` alone multiplied every event by 10. Every child fact's row count is now checked against its source.
+- **Unknown results stay unknown.** Win flags compare each side with the match's winning side, so a match without a result gives NULL rather than counting as a loss and lowering win rates.
 
 ## Running it
 
@@ -98,18 +125,20 @@ dbt deps
 dbt build
 ```
 
-The database is created at `data/dota.duckdb` (not committed). DuckDB allows one writer at a time, so close other connections (for example DBeaver) before running ingestion or dbt.
+The database is created at `data/dota.duckdb` (not committed). DuckDB allows one writer at a time, so close other connections (for example DBeaver, or editor extensions that run dbt in the background) before running ingestion or dbt.
 
 ## Repository layout
 
 ```
-ingestion/          Python: API client, warehouse helpers, one script per load
-transform/          dbt project
-  models/staging/   staging and base models
-  models/marts/     dimensions and facts
-  tests/            singular tests
-docs/               project plan, decisions and findings
-data/               DuckDB database and API samples (gitignored)
+ingestion/              Python: API client, warehouse helpers, one script per load
+transform/              dbt project
+  models/staging/       staging and base models
+  models/intermediate/  the analysis scope
+  models/marts/         dimensions and facts
+  models/reports/       one table per question (Stage 9)
+  tests/                singular tests
+docs/                   project plan, decisions and findings
+data/                   DuckDB database and API samples (gitignored)
 ```
 
 ## Decisions
