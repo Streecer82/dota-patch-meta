@@ -12,3 +12,19 @@ data_tests:
 
   - name: assert_dim_date_has_every_day
     description: dim_date has exactly one row per day from 2024-08-01 to today; catches days dropped by the patch join.
+
+  - name: assert_fct_matches_per_patch_minimum
+    description: >
+      Each in scope patch has at least 900 matches in fct_matches.
+
+  - name: assert_ten_players_per_match
+    description: >
+      Each match has at least 10 players with 5 per side in fct_player_match_stats.
+
+  - name: assert_captains_mode_draft_shape
+    description: >
+      Each match in captains mode has exactly 10 picks (5 per side) and at most 14 bans.
+  - name: assert_player_kills_within_team_score
+    description: >
+      sum of team's kills in fct_player_match_stats is less than or equal to the
+      team's total kills in fct_matches.
