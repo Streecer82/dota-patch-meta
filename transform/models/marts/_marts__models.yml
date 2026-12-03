@@ -552,3 +552,124 @@ models:
           - not_null
       - name: player_slot
         description: Slot of the player involved, if any (0-4 Radiant, 128-132 Dire); null for team or non-player events.
+  
+  - name: fct_match_objective_summary
+    description: >
+      One row per parsed in-scope match: objective timings and counts summarised
+      from fct_match_objectives. A building block for Q2 and the semantic layer.
+      Counts are 0 when an event never happened; first-event times are null.
+    columns:
+      - name: match_id
+        description: OpenDota's match ID; foreign key to fct_matches.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_matches')
+                field: match_id
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: date_day
+        description: Match start date (UTC); foreign key to dim_date. The time dimension for the semantic layer.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: first_blood_minute
+        description: Minutes into the match of first blood; null if none recorded.
+      - name: first_tower_minute
+        description: Minutes into the match when the first tower fell (either side); null if no tower fell.
+      - name: buildings_destroyed
+        description: Number of buildings destroyed (both sides).
+        data_tests:
+          - not_null
+      - name: roshan_kills
+        description: Number of Roshan kills.
+        data_tests:
+          - not_null
+      - name: tormentor_kills
+        description: Number of Tormentor kills.
+        data_tests:
+          - not_null
+          
+  - name: fct_player_match_items
+    description: >
+      One row per player per match per item the player bought or ended the match
+      with, in parsed in-scope matches only (unparsed matches have no purchase logs).
+      Built from purchases and final items aggregated to the same grain, then
+      combined with a full outer join: an item can be bought and later sold or
+      used up, or held without being bought (e.g. a neutral item). A building
+      block for Q4 and the semantic layer.
+    columns:
+      - name: player_match_item_id
+        description: Surrogate key of match_id, player_slot and item_id.
+        data_tests:
+          - unique
+          - not_null
+      - name: match_id
+        description: OpenDota's match ID; foreign key to fct_matches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_matches')
+                field: match_id
+      - name: player_slot
+        description: Player's slot (0-4 Radiant, 128-132 Dire).
+        data_tests:
+          - not_null
+      - name: item_id
+        description: Foreign key to dim_items (unknown retired IDs have their own rows there).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_items')
+                field: item_id
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: date_day
+        description: Match start date (UTC); foreign key to dim_date. The time dimension for the semantic layer.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: hero_id
+        description: Hero the player played; from fct_player_match_stats.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_heroes')
+                field: hero_id
+      - name: is_win
+        description: True if the player's side won; from fct_player_match_stats.
+        data_tests:
+          - not_null
+      - name: purchase_count
+        description: Times the player bought this item in the match; 0 if held without being bought.
+        data_tests:
+          - not_null
+      - name: first_purchase_minute
+        description: Minutes into the match of the first purchase (negative = before the horn); null if never bought.
+      - name: is_in_final_inventory
+        description: True if the item was in any of the player's slots when the match ended.
+        data_tests:
+          - not_null
