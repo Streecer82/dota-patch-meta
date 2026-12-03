@@ -88,6 +88,8 @@ The `/explorer` endpoint (SQL against OpenDota's database) is deliberately not u
 | Staging build (Stage 6) | 13 models (6 views: reference and list models; 7 tables: base and match-detail models) and 72 tests build in about 30 s. Expected warnings only: 10 null item names, 11 unknown final-item IDs |
 | Dimensions (Stage 7) | `dim_items`: 504 items, 3 unknown (retired IDs), 85 recipes. `dim_date`: 853 days (2024-08-01 to 2026-12-01). Every hero and item ID used in staging exists in the dimensions |
 | Patch length (Stage 7) | Days live: 7.37 202, 7.38 92, 7.39 208, 7.40 98, 7.41 252 (still current). Listed matches per day: about 80-86 for 7.37-7.40, so match counts scale with patch length (the reason the sample is stratified). 7.41 is about 39 a day (9,146 listed in its first 233 days): roughly half the earlier rate, cause unknown (fewer tournaments, or recent matches listed late) |
+| Matches fact (Stage 8) | `fct_matches` per patch equals the Captains Mode sample exactly: 990 / 941 / 966 / 994 / 966. Matches with at least one side not a registered team (null team ID and name): 64 / 65 / 46 / 137 / 44 (4.6% to 13.8%; 7.40 highest). No effect on the questions (teams out of scope), but a team breakdown would leave these out |
+| Facts (Stage 8) | Players and picks are exactly 10 per match (48,570 each). Bans per match: 14 in 4,830 matches, 13 in 26, 12 in 1 (missed bans). Only the 4 unparsed matches (all Captains Mode, so in scope) have no purchases or objectives. Player kills never exceed their side's score in any of the 4,857 matches (warn-level test, 0 results). 18 matches last under 10 minutes; all have more than 10 kills, consistent with early surrenders, so they are kept. No fan-out: every child fact's row count equals its staging source filtered to in-scope matches. `dbt build` passes with only the two known staging warnings |
 | Rate limits | Response headers report 60 calls per minute and a daily allowance above 2,700. Repeated 429s occurred during the backfill even at one call every 2 seconds; the resumable design allowed it to finish over several runs |
 | Parsing | All 10 sampled (recent) matches have `objectives` and `teamfights`; all players have a non-empty `purchase_log`. Coverage for older matches to be measured in Stage 5 |
 | Objectives | Each event has time, type, key, player_slot and a slot for the victim |
@@ -95,7 +97,7 @@ The `/explorer` endpoint (SQL against OpenDota's database) is deliberately not u
 | Purchase log | Each purchase has `time` (seconds; can be negative), `key` (internal item name, joins to `items.json` keys) and `charges` (populated for 16 of 4,643 sampled purchases, about 0.3%; left out of staging (decided in Stage 6): Q4 counts purchases, not units; still available in raw if needed) |
 
 ### Still to check
-1. Recheck the kills relationships and the `kills_log` mismatch once more match data is loaded; identify what caused the extra logged kill in match 982.
+1. ~~Recheck the kills relationships~~ Done (Stage 8): player kills <= team score in all 4,857 in-scope matches. The `kills_log` mismatch (match 982) is still open; it needs `kills_log` in staging.
 2. ~~Parse coverage across the full sample~~ Done (Stage 5): 99.9%, 4 unparsed matches.
 3. ~~Does `/proMatches` paging reach back to 2024-08-01?~~ Done (Stage 4): yes.
 
@@ -236,7 +238,7 @@ Each stage on its own Git branch, merged with a pull request.
 | 5 | Ingestion part 2: count matches per patch, draw the sample, fetch match details (rate limiting, retries, resumable) (done; daily collection of new matches moved to Stage 11, see D8) |
 | 6 | dbt sources and staging, including JSON unnesting, with tests (done) |
 | 7 | Dimensions (done) |
-| 8 | Facts |
+| 8 | Facts (done) |
 | 9 | Reporting models |
 | 10 | Incremental models |
 | 11 | Automation with GitHub Actions |
