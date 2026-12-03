@@ -40,3 +40,6 @@ models:
     intermediate:
       +materialized: view
       +schema: intermediate
+    reports:
+      +materialized: table
+      +schema: reports
