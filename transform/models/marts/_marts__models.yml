@@ -400,3 +400,85 @@ models:
         description: True if the player's side won the match; null only if the match has no result.
         data_tests:
           - not_null
+
+  - name: fct_item_purchases
+    description:  >
+      One row per purchase per player per in-scope match, in the order each
+      player made them. A player can buy the same item more than once, so each
+      purchase is its own row. Only parsed matches have purchases (4 sampled
+      matches have none). Hero, result, patch and date come from
+      fct_player_match_stats.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - player_slot
+              - purchase_seq
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: player_slot
+        description: >
+          Player's slot: 0-4 = Radiant, 128-132 = Dire (128 marks the Dire side, the last digit is the position).
+        data_tests:
+          - not_null
+      - name: purchase_seq
+        description: >
+          Position in the player's purchase log (1 = first purchase). Unique per
+          player per match; needed because the same item can be bought twice in
+          the same second.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: item_id
+        description: OpenDota's Item ID, foreign key to dim_items.item_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_items')
+                  field: item_id
+      - name: item_key
+        description: Internal item name (e.g. blink), as in the purchase log; item_id is looked up from it in dim_items.
+        data_tests:
+          - not_null
+      - name: purchased_at_seconds
+        description: Seconds from the start of the match; negative = bought before the horn (0:00).
+        data_tests:
+          - not_null
+      - name: purchased_at_minutes
+        description: purchased_at_seconds / 60, unrounded.
+      - name: is_win
+        description: True if the player's side won the match; null only if the match has no result.
+        data_tests:
+          - not_null
