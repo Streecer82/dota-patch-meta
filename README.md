@@ -22,7 +22,7 @@ It answers four questions for each patch from 7.37 (August 2024) to 7.41 (curren
 | 8 | Facts: six fact tables and the scope model | Done |
 | 9 | Reporting models (answers to Q1-Q4) | In progress |
 | 10-11 | Incremental models, GitHub Actions | Planned |
-| 12 | Documentation, dashboard | Planned |
+| 12 | Semantic layer and an AI chatbot that queries it; documentation | Planned |
 
 ## Architecture
 

@@ -242,7 +242,7 @@ Each stage on its own Git branch, merged with a pull request.
 | 9 | Reporting models |
 | 10 | Incremental models |
 | 11 | Automation with GitHub Actions |
-| 12 | Documentation, README, dbt docs; optional dashboard; optional Snowflake target |
+| 12 | Documentation, README, dbt docs; a semantic layer (metrics defined once in dbt, from section 7) and an AI chatbot that answers questions by querying it; optional Snowflake target |
 
 ---
 
@@ -254,7 +254,7 @@ Each stage on its own Git branch, merged with a pull request.
 | D2 | Leagues | Revised 2026-11-17: premium and professional only, filtered before sampling with `/leagues` (restored). The earlier decision to drop `/leagues` rested on 100 recent matches, all professional; the loaded sample showed 1,260 of 3,628 in `excluded` leagues. Sample redrawn from eligible matches with the same seed |
 | D3 | Minimum picks for hero win rate and performance | Recommended 20; confirm after counting the sample |
 | D4 | Sample size per patch | 1,000 per patch (5,000 matches) to start; can be increased later. If the sample is expanded or redrawn (more matches or patches), add a `relationships` test from `stg_opendota__pro_matches.league_id` to `stg_opendota__leagues` (warn), since a match with an unknown league is silently excluded by the tier filter |
-| D5 | Dashboard | Decide at Stage 12 |
+| D5 | Presentation layer | Revised 2026-12-03: a semantic layer plus an AI chatbot instead of a dashboard. Metrics (section 7) are defined once in dbt's semantic layer; a chatbot answers questions in plain English by querying those metrics rather than writing its own SQL, so every answer uses the same definitions. Tooling (MetricFlow with dbt Core and DuckDB, dbt's MCP server, or an LLM API with a custom tool) and where the API key lives (`.env`, not committed) to be confirmed at Stage 12 |
 | D6 | Where the database lives for scheduled runs | Decide at Stage 11 |
 | D7 | Player SCD Type 2 dimension | Deferred: not needed by the chosen questions |
 | D8 | New matches after the backfill | Deferred to Stage 11: decide whether new matches are added in full (flagged as not sampled) or sampled per patch. If new matches are tier-filtered, add the same league `relationships` test as in D4 |
