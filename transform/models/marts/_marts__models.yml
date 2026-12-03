@@ -482,3 +482,73 @@ models:
         description: True if the player's side won the match; null only if the match has no result.
         data_tests:
           - not_null
+
+  - name: fct_match_objectives
+    description:  >
+      One row per objective event per in-scope match, in the order each
+      objective occured. Only parsed matches have objectives (4 sampled
+      matches have none). patch and date come from
+      fct_matches.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - objective_seq
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: objective_seq
+        description: >
+          Position in the match's objective log (1 = first objective). Unique per
+          match; needed because the same objective can be achieved twice in
+          the same second.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:  
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: objective_type
+        description: >
+          The type of objective achieved (eg. building_kill)
+        data_tests:
+          - not_null
+      - name: objective_key
+        description: >
+          Detail of the event; its meaning depends on objective_type (for
+          building_kill, the building's internal name, e.g.
+          npc_dota_goodguys_tower1_top). Text, because some types hold a number.
+      - name: player_side
+        description: >
+          Side of the player in player_slot (radiant or dire). Null for events
+          credited to a team rather than a player (e.g. Roshan kills) or with no
+          player involved. Whether the player achieved or suffered the event
+          depends on the type; check before using it per type.
+      - name: building_side
+        description: >
+          The side of the building that was destroyed (radiant or dire). Only for building_kill objectives; null otherwise.
+      - name: event_at_seconds
+        description: Seconds from the start of the match when the event happened.
+        data_tests:
+          - not_null
+      - name: player_slot
+        description: Slot of the player involved, if any (0-4 Radiant, 128-132 Dire); null for team or non-player events.
