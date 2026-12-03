@@ -117,3 +117,438 @@ models:
         description: The patch that was live on the date_day, determined by valid_from_utc <= date_day < valid_to_utc.
         data_tests:
           - not_null
+
+  - name: fct_matches
+    description: >
+      One row per in-scope match (sampled, Captains Mode: int_matches_in_scope).
+      Match results, duration, scores and league; the parent of every other fact.
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: patch_id
+        description: OpenDota's Patch ID (from the sample), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: started_at_utc
+        description: The UTC timestamp of when the match started
+        data_tests:
+          - not_null
+      - name: league_id
+        description: OpenDota's League ID (from match details). No league dimension; name and tier are carried on this table.
+      - name: league_name
+        description: League name, from stg_opendota__leagues.
+      - name: league_tier
+        description: premium or professional (other tiers excluded before sampling, decision D2).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['premium', 'professional']
+              config:
+                severity: warn
+      - name: radiant_team_id
+        description:  >
+          OpenDota team ID for the radiant side; null when the side isn't a
+          registered team. Teams are out of scope (plan, section 1); kept for reference.
+      - name: radiant_team_name
+        description: radiant team name; can be null for unregistered teams.
+      - name: dire_team_id
+        description:  >
+          OpenDota team ID for the dire side; null when the side isn't a
+          registered team. Teams are out of scope (plan, section 1); kept for reference.
+      - name: dire_team_name
+        description: dire team name; can be null for unregistered teams.
+      - name: radiant_score
+        description: >
+          Radiant's kill score as shown in-game: Dire hero deaths credited to
+          Radiant. Can exceed the sum of Radiant players' kills, because deaths
+          to towers or creeps count for the team but no player (Stage 3 finding).
+      - name: dire_score
+        description: Dire's kill score; same definition as radiant_score.
+      - name: total_kills
+        description: >
+          radiant_score + dire_score: all hero kills in the match, including
+          those not credited to a player. Use this for kills per minute (plan,
+          section 7), not the sum of player kills.
+      - name: winning_side
+        description: >
+          The side that won the match, radiant or dire. Determined by is_radiant_win
+          in the match details.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['radiant', 'dire']
+      - name: is_parsed
+        description: >
+          True when OpenDota parsed the match replay (the match has objective
+          events). Unparsed matches have no objectives or purchase logs, so
+          exclude them from objective and purchase metrics only; their result,
+          duration and player stats are still valid.
+
+  - name: fct_player_match_stats
+    description: >
+      One row per player per in-scope match: the player's hero, side, result
+      and end-of-match stats. Exactly 10 rows per match, 5 per side.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - player_slot
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: player_slot
+        description: >
+          Player's slot: 0-4 = Radiant, 128-132 = Dire (128 marks the Dire side,
+          the last digit is the position). Unique within a match.
+        data_tests:
+          - not_null
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: account_id
+        description: OpenDota's Account ID (from the match). No account dimension table.
+      - name: side
+        description: The side the player was on, radiant or dire. determined by is_radiant
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['radiant', 'dire']
+      - name: is_win
+        description: True if the player's side won (is_radiant = is_radiant_win); null only if the match has no result.
+        data_tests:
+          - not_null
+
+  - name: fct_picks_bans
+    description: >
+       One row per pick or ban per in-scope match. Captains Mode drafts have
+       10 picks (5 per side) and up to 14 bans; a few matches have 13 bans,
+       most likely a ban skipped when a captain ran out of time.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - pick_ban_order
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: pick_ban_order
+        description: >
+          The order of the pick or ban in the draft, starting at 0. Unique within a match.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: side
+        description: Side that made the pick or ban (radiant or dire), from the draft's team number (0 = Radiant).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['radiant', 'dire']
+      - name: is_pick
+        description: True if the row is a pick, false if it's a ban
+        data_tests:
+          - not_null
+      - name: is_win
+        description: >
+          True if the side that made this pick or ban won the match
+          (side = winning_side). For a ban, it describes the banning side's
+          result, not the banned hero. Hero win rate (Q1) uses picks only.
+        data_tests:
+          - not_null
+  
+  - name: fct_player_final_items
+    description: >
+      One row per filled item slot per player per in-scope match: each player's
+      inventory when the match ended (main slots, backpack, neutral). Empty slots
+      are left out. Hero, result, patch and date come from fct_player_match_stats.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - player_slot
+              - item_slot
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: player_slot
+        description: >
+          Player's slot: 0-4 = Radiant, 128-132 = Dire (128 marks the Dire side, the last digit is the position).
+        data_tests:
+          - not_null
+      - name: item_slot
+        description: >
+          The slot the item was in at the end of the match. including neutral item slots and backpack item slots.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: item_id
+        description: OpenDota's Item ID, foreign key to dim_items.item_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_items')
+                  field: item_id
+      - name: is_win
+        description: True if the player's side won the match; null only if the match has no result.
+        data_tests:
+          - not_null
+
+  - name: fct_item_purchases
+    description:  >
+      One row per purchase per player per in-scope match, in the order each
+      player made them. A player can buy the same item more than once, so each
+      purchase is its own row. Only parsed matches have purchases (4 sampled
+      matches have none). Hero, result, patch and date come from
+      fct_player_match_stats.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - player_slot
+              - purchase_seq
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: player_slot
+        description: >
+          Player's slot: 0-4 = Radiant, 128-132 = Dire (128 marks the Dire side, the last digit is the position).
+        data_tests:
+          - not_null
+      - name: purchase_seq
+        description: >
+          Position in the player's purchase log (1 = first purchase). Unique per
+          player per match; needed because the same item can be bought twice in
+          the same second.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: hero_id
+        description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_heroes')
+                  field: hero_id
+      - name: item_id
+        description: OpenDota's Item ID, foreign key to dim_items.item_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_items')
+                  field: item_id
+      - name: item_key
+        description: Internal item name (e.g. blink), as in the purchase log; item_id is looked up from it in dim_items.
+        data_tests:
+          - not_null
+      - name: purchased_at_seconds
+        description: Seconds from the start of the match; negative = bought before the horn (0:00).
+        data_tests:
+          - not_null
+      - name: purchased_at_minutes
+        description: purchased_at_seconds / 60, unrounded.
+      - name: is_win
+        description: True if the player's side won the match; null only if the match has no result.
+        data_tests:
+          - not_null
+
+  - name: fct_match_objectives
+    description:  >
+      One row per objective event per in-scope match, in the order each
+      objective occured. Only parsed matches have objectives (4 sampled
+      matches have none). patch and date come from
+      fct_matches.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - match_id
+              - objective_seq
+    columns:
+      - name: match_id
+        description: OpenDota's Match ID, foreign key to fct_matches.match_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('fct_matches')
+                  field: match_id
+      - name: objective_seq
+        description: >
+          Position in the match's objective log (1 = first objective). Unique per
+          match; needed because the same objective can be achieved twice in
+          the same second.
+        data_tests:
+          - not_null
+      - name: patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+        data_tests:
+          - not_null
+          - relationships:
+                arguments:
+                  to: ref('dim_patches')
+                  field: patch_id
+      - name: date_day
+        description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+        data_tests:
+          - not_null
+          - relationships:  
+                arguments:
+                  to: ref('dim_date')
+                  field: date_day
+      - name: objective_type
+        description: >
+          The type of objective achieved (eg. building_kill)
+        data_tests:
+          - not_null
+      - name: objective_key
+        description: >
+          Detail of the event; its meaning depends on objective_type (for
+          building_kill, the building's internal name, e.g.
+          npc_dota_goodguys_tower1_top). Text, because some types hold a number.
+      - name: player_side
+        description: >
+          Side of the player in player_slot (radiant or dire). Null for events
+          credited to a team rather than a player (e.g. Roshan kills) or with no
+          player involved. Whether the player achieved or suffered the event
+          depends on the type; check before using it per type.
+      - name: building_side
+        description: >
+          The side of the building that was destroyed (radiant or dire). Only for building_kill objectives; null otherwise.
+      - name: event_at_seconds
+        description: Seconds from the start of the match when the event happened.
+        data_tests:
+          - not_null
+      - name: player_slot
+        description: Slot of the player involved, if any (0-4 Radiant, 128-132 Dire); null for team or non-player events.
