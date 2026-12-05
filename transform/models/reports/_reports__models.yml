@@ -1,0 +1,111 @@
+version: 2
+
+models:
+  - name: rpt_hero_patch_meta
+    description: >
+      Q1: one row per hero per in-scope patch (every hero in every patch, so a
+      hero nobody drafted shows 0 rather than disappearing). Pick, ban and
+      contest rates are over every match in the patch, so they are reliable for
+      any hero. Win rate is over the hero's own picks, so it is flagged by
+      is_reliable (D3: 20+ picks). Change columns compare with the previous
+      in-scope patch; null for 7.37.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "contest_rate >= pick_rate and contest_rate >= ban_rate"
+    columns:
+      - name: hero_patch_id
+        description: Surrogate key of hero_id and patch_id; the primary entity for the semantic layer.
+        data_tests:
+          - unique
+          - not_null
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: hero_id
+        description: Foreign key to dim_heroes.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_heroes')
+                field: hero_id
+      - name: hero_name
+        description: Hero display name.
+      - name: matches_in_patch
+        description: In-scope matches in the patch; the denominator of pick, ban and contest rates.
+        data_tests:
+          - not_null
+      - name: picks
+        description: Matches where the hero was picked (a hero is picked at most once per match).
+        data_tests:
+          - not_null
+      - name: bans
+        description: Matches where the hero was banned.
+        data_tests:
+          - not_null
+      - name: contests
+        description: picks + bans (a hero can't be both picked and banned in one match).
+        data_tests:
+          - not_null
+      - name: wins
+        description: Picks where the picking side won.
+        data_tests:
+          - not_null
+      - name: pick_rate
+        description: picks / matches_in_patch.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: ban_rate
+        description: bans / matches_in_patch.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: contest_rate
+        description: contests / matches_in_patch.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: win_rate
+        description: wins / picks; null when the hero has no picks. Check is_reliable before comparing.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: is_reliable
+        description: True when picks >= 20 (D3). Applies to win rate only; pick, ban and contest rates are always reliable.
+        data_tests:
+          - not_null
+      - name: picks_prev_patch
+        description: Picks in the previous in-scope patch; null for 7.37. Shows a hero falling out of (or into) the meta in counts.
+      - name: pick_rate_change
+        description: pick_rate minus the previous patch's; always shown.
+      - name: ban_rate_change
+        description: ban_rate minus the previous patch's; always shown.
+      - name: contest_rate_change
+        description: contest_rate minus the previous patch's; always shown.
+      - name: win_rate_change
+        description: win_rate minus the previous patch's; null unless the hero has 20+ picks in both patches (D3).
+      - name: contest_rank
+        description: Rank by contest_rate within the patch (1 = most contested).
+        data_tests:
+          - not_null
