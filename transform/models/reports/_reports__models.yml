@@ -297,3 +297,86 @@ models:
         description: avg_roshan_kills minus the previous patch's.
       - name: avg_tormentor_kills_change
         description: avg_tormentor_kills minus the previous patch's.
+
+  - name: rpt_item_patch_popularity
+    description: >
+      Q4: one row per item per in-scope patch, for items bought at least once in
+      that patch (so neutral items, which can't be bought, are excluded). Uses
+      parsed matches only, since unparsed matches have no purchase logs.
+      Assembled items count as purchases. Counts are kept beside each rate so the
+      semantic layer can rebuild them; the median can't be combined across
+      patches (recalculate it from fct_player_match_items).
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "player_matches_bought <= total_purchases"
+    columns:
+      - name: item_patch_id
+        description: Surrogate key of item_id and patch_id; the primary entity for the semantic layer.
+        data_tests:
+          - unique
+          - not_null
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: item_id
+        description: Foreign key to dim_items.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_items')
+                field: item_id
+      - name: item_name
+        description: Item display name.
+      - name: item_cost
+        description: Current gold cost, not the cost during this patch (D10).
+      - name: is_recipe
+        description: True for recipes; filter these out to see only real items.
+      - name: player_matches_in_patch
+        description: Player-matches in parsed in-scope matches (10 per match); the denominator of both rates.
+        data_tests:
+          - not_null
+      - name: player_matches_bought
+        description: Player-matches that bought the item at least once.
+        data_tests:
+          - not_null
+      - name: purchase_rate
+        description: player_matches_bought / player_matches_in_patch, the share of players who bought it.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: total_purchases
+        description: All purchases, so an item bought twice by one player counts twice. Compare with player_matches_bought to see re-buying.
+        data_tests:
+          - not_null
+      - name: median_first_purchase_minute
+        description: Median minute of each buyer's first purchase; negative = before the horn (0:00).
+      - name: player_matches_ended_with
+        description: Player-matches that ended the match holding the item, bought or not.
+        data_tests:
+          - not_null
+      - name: end_inventory_rate
+        description: player_matches_ended_with / player_matches_in_patch, the share of players holding it at the end.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: purchase_rank
+        description: Rank by purchase_rate within the patch (1 = bought by the most players).
+        data_tests:
+          - not_null
