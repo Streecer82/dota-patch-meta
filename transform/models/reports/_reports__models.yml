@@ -210,3 +210,90 @@ models:
         description: avg_gold_per_min minus the previous patch's; null unless reliable in both patches.
       - name: kda_change
         description: kda minus the previous patch's; null unless reliable in both patches.
+
+  - name: rpt_patch_gameplay
+    description: >
+      Q2: one row per in-scope patch, describing how games played out. Game length,
+      kills and side balance use every in-scope match; objective measures use
+      parsed matches only (unparsed matches have no objective events). Totals are
+      kept beside averages so the semantic layer can rebuild them. Medians can't
+      be combined across patches: recalculate them from fct_matches or
+      fct_match_objective_summary. Change columns compare with the previous
+      in-scope patch; null for 7.37.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "parsed_matches <= matches"
+    columns:
+      - name: patch_id
+        description: Primary key; foreign key to dim_patches.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: days_live
+        description: Days the patch was live (to today for the current patch).
+      - name: matches
+        description: In-scope matches in the patch.
+        data_tests:
+          - not_null
+      - name: parsed_matches
+        description: In-scope matches with objective and purchase data; the denominator for objective measures.
+        data_tests:
+          - not_null
+      - name: total_duration_minutes
+        description: Sum of match durations in minutes.
+      - name: avg_duration_minutes
+        description: total_duration_minutes / matches.
+      - name: median_duration_minutes
+        description: Median match length. Less affected by very long games than the average.
+      - name: total_kills
+        description: Sum of total_kills across matches (both sides, including kills not credited to a player).
+      - name: avg_total_kills
+        description: total_kills / matches.
+      - name: kills_per_minute
+        description: >
+          total_kills / total_duration_minutes, a ratio of sums (plan, section 7):
+          long games weigh more than short ones, unlike an average of each match's rate.
+      - name: radiant_wins
+        description: Matches won by Radiant.
+      - name: radiant_win_rate
+        description: radiant_wins / matches. Side balance; 0.5 = even.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: median_first_blood_minute
+        description: Median minute of first blood, over parsed matches that had one.
+      - name: median_first_tower_minute
+        description: Median minute the first tower fell, over parsed matches where one fell.
+      - name: avg_buildings_destroyed
+        description: Buildings destroyed per parsed match.
+      - name: avg_roshan_kills
+        description: Roshan kills per parsed match.
+      - name: avg_tormentor_kills
+        description: Tormentor kills per parsed match.
+      - name: avg_duration_minutes_change
+        description: avg_duration_minutes minus the previous patch's.
+      - name: kills_per_minute_change
+        description: kills_per_minute minus the previous patch's.
+      - name: median_first_blood_minute_change
+        description: median_first_blood_minute minus the previous patch's.
+      - name: median_first_tower_minute_change
+        description: median_first_tower_minute minus the previous patch's.
+      - name: avg_buildings_destroyed_change
+        description: avg_buildings_destroyed minus the previous patch's.
+      - name: avg_roshan_kills_change
+        description: avg_roshan_kills minus the previous patch's.
+      - name: avg_tormentor_kills_change
+        description: avg_tormentor_kills minus the previous patch's.
