@@ -109,3 +109,104 @@ models:
         description: Rank by contest_rate within the patch (1 = most contested).
         data_tests:
           - not_null
+ 
+  - name: rpt_hero_patch_performance
+    description: >
+      Q3: one row per hero per in-scope patch (every hero in every patch), with
+      per-game performance averages. Totals are kept beside each average so the
+      semantic layer can rebuild averages from sums. Averages are null when the
+      hero wasn't played; check is_reliable (D3: 20+ games) before comparing.
+      Change columns compare averages with the previous in-scope patch, and are
+      null unless the hero is reliable in both patches.
+    columns:
+      - name: hero_patch_id
+        description: Surrogate key of hero_id and patch_id; the primary entity for the semantic layer.
+        data_tests:
+          - unique
+          - not_null
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: hero_id
+        description: Foreign key to dim_heroes.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_heroes')
+                field: hero_id
+      - name: hero_name
+        description: Hero display name.
+      - name: player_matches
+        description: Games the hero was played in the patch (equals picks in rpt_hero_patch_meta). 0 if not played.
+        data_tests:
+          - not_null
+      - name: total_kills
+        description: Sum of kills across the hero's games; 0 if not played. Totals are the measures a metric sums.
+        data_tests:
+          - not_null
+      - name: total_deaths
+        description: Sum of deaths; 0 if not played.
+        data_tests:
+          - not_null
+      - name: total_assists
+        description: Sum of assists; 0 if not played.
+        data_tests:
+          - not_null
+      - name: avg_kills
+        description: total_kills / player_matches; null if not played.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: avg_deaths
+        description: total_deaths / player_matches; null if not played.
+      - name: avg_assists
+        description: total_assists / player_matches; null if not played.
+      - name: avg_gold_per_min
+        description: >
+          Mean of each game's GPM (each game counts equally, whatever its length);
+          not total gold / total minutes. Null if not played.
+      - name: avg_xp_per_min
+        description: Mean of each game's XPM; null if not played.
+      - name: avg_last_hits
+        description: Mean last hits per game; null if not played.
+      - name: avg_net_worth
+        description: Mean end-of-game net worth; null if not played.
+      - name: avg_hero_damage
+        description: Mean damage dealt to enemy heroes per game; null if not played.
+      - name: avg_tower_damage
+        description: Mean damage dealt to buildings per game; null if not played.
+      - name: kda
+        description: >
+          (total kills + total assists) / total deaths, a ratio of sums across the
+          hero's games. Null if not played or if the hero never died.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: is_reliable
+        description: True when player_matches >= 20 (D3). False (not null) for heroes not played.
+        data_tests:
+          - not_null
+      - name: avg_kills_change
+        description: avg_kills minus the previous patch's; null unless reliable in both patches.
+      - name: avg_deaths_change
+        description: avg_deaths minus the previous patch's; null unless reliable in both patches.
+      - name: avg_assists_change
+        description: avg_assists minus the previous patch's; null unless reliable in both patches.
+      - name: avg_gold_per_min_change
+        description: avg_gold_per_min minus the previous patch's; null unless reliable in both patches.
+      - name: kda_change
+        description: kda minus the previous patch's; null unless reliable in both patches.
