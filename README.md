@@ -21,7 +21,8 @@ It answers four questions for each patch from 7.37 (August 2024) to 7.41 (curren
 | 7 | Dimensions: patches, heroes, items, date | Done |
 | 8 | Facts: six fact tables and the scope model | Done |
 | 9 | Reports answering Q1-Q4, and semantic-layer building blocks | Done |
-| 10-11 | Incremental models, GitHub Actions | Planned |
+| 10 | Incremental models for the expensive JSON parsing | Done |
+| 11 | GitHub Actions: scheduled ingestion and dbt build | Planned |
 | 12 | Semantic layer and an AI chatbot that queries it; documentation | Planned |
 
 ## Findings
@@ -128,6 +129,7 @@ A few problems worth recording, and how they were solved:
 - **A second game mode hidden in the data.** Some "pro" matches were All Pick or All Draft, where bans are player nominations rather than a captain's choice. They were found by checking that every match had 24 picks and bans, and excluded (decision D9).
 - **Tests can't see missing rows.** An inner join to the patch windows silently dropped every day of the current patch (whose window has no end). Count-based tests now start from the parent table (every match, every in-scope patch, every day), so a missing child fails instead of being skipped.
 - **Fan-out.** Joining objectives to the player fact on `match_id` alone multiplied every event by 10. Every child fact's row count is now checked against its source.
+- **Incremental models where they pay off.** Parsing match JSON is the most expensive step, so the base model and the six match-detail staging models are incremental (`delete+insert` on `match_id`, re-reading a small overlap so nothing is missed). A run with no new data went from 36 seconds to 3.6. Facts and reports stay full rebuilds: they take seconds, and incremental logic would add risk. An incremental build was proven identical to a full rebuild with `except all` in both directions, including after re-fetching matches.
 - **Unknown results stay unknown.** Win flags compare each side with the match's winning side, so a match without a result gives NULL rather than counting as a loss and lowering win rates.
 
 ## Running it
