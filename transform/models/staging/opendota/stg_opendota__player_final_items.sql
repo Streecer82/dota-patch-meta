@@ -1,8 +1,17 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='incremental',
+    incremental_strategy='delete+insert',
+    unique_key='match_id',
+    on_schema_change='fail'
+) }}
 
 with base as (
 
     select * from {{ ref('base_opendota__match_details') }}
+
+    {% if is_incremental() %}
+    where loaded_at_utc >= (select max(loaded_at_utc) from {{ this }})
+    {% endif %}
 
 ),
 
