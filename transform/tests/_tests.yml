@@ -28,3 +28,15 @@ data_tests:
     description: >
       sum of team's kills in fct_player_match_stats is less than or equal to the
       team's total kills in fct_matches.
+  - name: assert_hero_meta_picks_reconcile
+    description: >
+      picks per patch in rpt_hero_patch_meta reconcile with picks per patch in fct_picks_bans
+  - name: assert_pick_rates_sum_to_ten
+    description: >
+      pick rates per patch in rpt_hero_patch_meta sum to 10
+  - name: assert_objective_summary_reconcile
+    description: >
+      buildings destroyed per patch in fct_objective_summary reconcile with building kills per patch in fct_match_objectives
+  - name: assert_item_purchases_reconcile
+    description: >
+      item purchases per patch in rpt_item_patch_popularity reconcile with item purchases per patch in fct_item_purchases

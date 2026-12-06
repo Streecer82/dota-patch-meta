@@ -1,0 +1,382 @@
+version: 2
+
+models:
+  - name: rpt_hero_patch_meta
+    description: >
+      Q1: one row per hero per in-scope patch (every hero in every patch, so a
+      hero nobody drafted shows 0 rather than disappearing). Pick, ban and
+      contest rates are over every match in the patch, so they are reliable for
+      any hero. Win rate is over the hero's own picks, so it is flagged by
+      is_reliable (D3: 20+ picks). Change columns compare with the previous
+      in-scope patch; null for 7.37.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "contest_rate >= pick_rate and contest_rate >= ban_rate"
+    columns:
+      - name: hero_patch_id
+        description: Surrogate key of hero_id and patch_id; the primary entity for the semantic layer.
+        data_tests:
+          - unique
+          - not_null
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: hero_id
+        description: Foreign key to dim_heroes.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_heroes')
+                field: hero_id
+      - name: hero_name
+        description: Hero display name.
+      - name: matches_in_patch
+        description: In-scope matches in the patch; the denominator of pick, ban and contest rates.
+        data_tests:
+          - not_null
+      - name: picks
+        description: Matches where the hero was picked (a hero is picked at most once per match).
+        data_tests:
+          - not_null
+      - name: bans
+        description: Matches where the hero was banned.
+        data_tests:
+          - not_null
+      - name: contests
+        description: picks + bans (a hero can't be both picked and banned in one match).
+        data_tests:
+          - not_null
+      - name: wins
+        description: Picks where the picking side won.
+        data_tests:
+          - not_null
+      - name: pick_rate
+        description: picks / matches_in_patch.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: ban_rate
+        description: bans / matches_in_patch.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: contest_rate
+        description: contests / matches_in_patch.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: win_rate
+        description: wins / picks; null when the hero has no picks. Check is_reliable before comparing.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: is_reliable
+        description: True when picks >= 20 (D3). Applies to win rate only; pick, ban and contest rates are always reliable.
+        data_tests:
+          - not_null
+      - name: pick_prev_patch
+        description: Picks in the previous in-scope patch; null for 7.37. Shows a hero falling out of (or into) the meta in counts.
+      - name: pick_rate_change
+        description: pick_rate minus the previous patch's; always shown.
+      - name: ban_rate_change
+        description: ban_rate minus the previous patch's; always shown.
+      - name: contest_rate_change
+        description: contest_rate minus the previous patch's; always shown.
+      - name: win_rate_change
+        description: win_rate minus the previous patch's; null unless the hero has 20+ picks in both patches (D3).
+      - name: contest_rank
+        description: Rank by contest_rate within the patch (1 = most contested).
+        data_tests:
+          - not_null
+ 
+  - name: rpt_hero_patch_performance
+    description: >
+      Q3: one row per hero per in-scope patch (every hero in every patch), with
+      per-game performance averages. Totals are kept beside each average so the
+      semantic layer can rebuild averages from sums. Averages are null when the
+      hero wasn't played; check is_reliable (D3: 20+ games) before comparing.
+      Change columns compare averages with the previous in-scope patch, and are
+      null unless the hero is reliable in both patches.
+    columns:
+      - name: hero_patch_id
+        description: Surrogate key of hero_id and patch_id; the primary entity for the semantic layer.
+        data_tests:
+          - unique
+          - not_null
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: hero_id
+        description: Foreign key to dim_heroes.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_heroes')
+                field: hero_id
+      - name: hero_name
+        description: Hero display name.
+      - name: player_matches
+        description: Games the hero was played in the patch (equals picks in rpt_hero_patch_meta). 0 if not played.
+        data_tests:
+          - not_null
+      - name: total_kills
+        description: Sum of kills across the hero's games; 0 if not played. Totals are the measures a metric sums.
+        data_tests:
+          - not_null
+      - name: total_deaths
+        description: Sum of deaths; 0 if not played.
+        data_tests:
+          - not_null
+      - name: total_assists
+        description: Sum of assists; 0 if not played.
+        data_tests:
+          - not_null
+      - name: avg_kills
+        description: total_kills / player_matches; null if not played.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: avg_deaths
+        description: total_deaths / player_matches; null if not played.
+      - name: avg_assists
+        description: total_assists / player_matches; null if not played.
+      - name: avg_gold_per_min
+        description: >
+          Mean of each game's GPM (each game counts equally, whatever its length);
+          not total gold / total minutes. Null if not played.
+      - name: avg_xp_per_min
+        description: Mean of each game's XPM; null if not played.
+      - name: avg_last_hits
+        description: Mean last hits per game; null if not played.
+      - name: avg_net_worth
+        description: Mean end-of-game net worth; null if not played.
+      - name: avg_hero_damage
+        description: Mean damage dealt to enemy heroes per game; null if not played.
+      - name: avg_tower_damage
+        description: Mean damage dealt to buildings per game; null if not played.
+      - name: kda
+        description: >
+          (total kills + total assists) / total deaths, a ratio of sums across the
+          hero's games. Null if not played or if the hero never died.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: is_reliable
+        description: True when player_matches >= 20 (D3). False (not null) for heroes not played.
+        data_tests:
+          - not_null
+      - name: avg_kills_change
+        description: avg_kills minus the previous patch's; null unless reliable in both patches.
+      - name: avg_deaths_change
+        description: avg_deaths minus the previous patch's; null unless reliable in both patches.
+      - name: avg_assists_change
+        description: avg_assists minus the previous patch's; null unless reliable in both patches.
+      - name: avg_gold_per_min_change
+        description: avg_gold_per_min minus the previous patch's; null unless reliable in both patches.
+      - name: kda_change
+        description: kda minus the previous patch's; null unless reliable in both patches.
+
+  - name: rpt_patch_gameplay
+    description: >
+      Q2: one row per in-scope patch, describing how games played out. Game length,
+      kills and side balance use every in-scope match; objective measures use
+      parsed matches only (unparsed matches have no objective events). Totals are
+      kept beside averages so the semantic layer can rebuild them. Medians can't
+      be combined across patches: recalculate them from fct_matches or
+      fct_match_objective_summary. Change columns compare with the previous
+      in-scope patch; null for 7.37.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "parsed_matches <= matches"
+    columns:
+      - name: patch_id
+        description: Primary key; foreign key to dim_patches.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: days_live
+        description: Days the patch was live (to today for the current patch).
+      - name: matches
+        description: In-scope matches in the patch.
+        data_tests:
+          - not_null
+      - name: parsed_matches
+        description: In-scope matches with objective and purchase data; the denominator for objective measures.
+        data_tests:
+          - not_null
+      - name: total_duration_minutes
+        description: Sum of match durations in minutes.
+      - name: avg_duration_minutes
+        description: total_duration_minutes / matches.
+      - name: median_duration_minutes
+        description: Median match length. Less affected by very long games than the average.
+      - name: total_kills
+        description: Sum of total_kills across matches (both sides, including kills not credited to a player).
+      - name: avg_total_kills
+        description: total_kills / matches.
+      - name: kills_per_minute
+        description: >
+          total_kills / total_duration_minutes, a ratio of sums (plan, section 7):
+          long games weigh more than short ones, unlike an average of each match's rate.
+      - name: radiant_wins
+        description: Matches won by Radiant.
+      - name: radiant_win_rate
+        description: radiant_wins / matches. Side balance; 0.5 = even.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: median_first_blood_minute
+        description: Median minute of first blood, over parsed matches that had one.
+      - name: median_first_tower_minute
+        description: Median minute the first tower fell, over parsed matches where one fell.
+      - name: avg_buildings_destroyed
+        description: Buildings destroyed per parsed match.
+      - name: avg_roshan_kills
+        description: Roshan kills per parsed match.
+      - name: avg_tormentor_kills
+        description: Tormentor kills per parsed match.
+      - name: avg_duration_minutes_change
+        description: avg_duration_minutes minus the previous patch's.
+      - name: kills_per_minute_change
+        description: kills_per_minute minus the previous patch's.
+      - name: median_first_blood_minute_change
+        description: median_first_blood_minute minus the previous patch's.
+      - name: median_first_tower_minute_change
+        description: median_first_tower_minute minus the previous patch's.
+      - name: avg_buildings_destroyed_change
+        description: avg_buildings_destroyed minus the previous patch's.
+      - name: avg_roshan_kills_change
+        description: avg_roshan_kills minus the previous patch's.
+      - name: avg_tormentor_kills_change
+        description: avg_tormentor_kills minus the previous patch's.
+
+  - name: rpt_item_patch_popularity
+    description: >
+      Q4: one row per item per in-scope patch, for items bought at least once in
+      that patch (so neutral items, which can't be bought, are excluded). Uses
+      parsed matches only, since unparsed matches have no purchase logs.
+      Assembled items count as purchases. Counts are kept beside each rate so the
+      semantic layer can rebuild them; the median can't be combined across
+      patches (recalculate it from fct_player_match_items).
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "player_matches_bought <= total_purchases"
+    columns:
+      - name: item_patch_id
+        description: Surrogate key of item_id and patch_id; the primary entity for the semantic layer.
+        data_tests:
+          - unique
+          - not_null
+      - name: patch_id
+        description: Foreign key to dim_patches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patches')
+                field: patch_id
+      - name: patch_name
+        description: Patch version, e.g. 7.37.
+      - name: patch_start_date
+        description: Patch release date (UTC); the time dimension for the semantic layer.
+        data_tests:
+          - not_null
+      - name: item_id
+        description: Foreign key to dim_items.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_items')
+                field: item_id
+      - name: item_name
+        description: Item display name.
+      - name: item_cost
+        description: Current gold cost, not the cost during this patch (D10).
+      - name: is_recipe
+        description: True for recipes; filter these out to see only real items.
+      - name: player_matches_in_patch
+        description: Player-matches in parsed in-scope matches (10 per match); the denominator of both rates.
+        data_tests:
+          - not_null
+      - name: player_matches_bought
+        description: Player-matches that bought the item at least once.
+        data_tests:
+          - not_null
+      - name: purchase_rate
+        description: player_matches_bought / player_matches_in_patch, the share of players who bought it.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: total_purchases
+        description: All purchases, so an item bought twice by one player counts twice. Compare with player_matches_bought to see re-buying.
+        data_tests:
+          - not_null
+      - name: median_first_purchase_minute
+        description: Median minute of each buyer's first purchase; negative = before the horn (0:00).
+      - name: player_matches_ended_with
+        description: Player-matches that ended the match holding the item, bought or not.
+        data_tests:
+          - not_null
+      - name: end_inventory_rate
+        description: player_matches_ended_with / player_matches_in_patch, the share of players holding it at the end.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: purchase_rank
+        description: Rank by purchase_rate within the patch (1 = bought by the most players).
+        data_tests:
+          - not_null

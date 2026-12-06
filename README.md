@@ -20,9 +20,23 @@ It answers four questions for each patch from 7.37 (August 2024) to 7.41 (curren
 | 6 | dbt staging: 13 models | Done |
 | 7 | Dimensions: patches, heroes, items, date | Done |
 | 8 | Facts: six fact tables and the scope model | Done |
-| 9 | Reporting models (answers to Q1-Q4) | In progress |
+| 9 | Reports answering Q1-Q4, and semantic-layer building blocks | Done |
 | 10-11 | Incremental models, GitHub Actions | Planned |
 | 12 | Semantic layer and an AI chatbot that queries it; documentation | Planned |
+
+## Findings
+
+From 4,857 Captains Mode matches in premium and professional leagues (941 to 994 per patch). Full tables and caveats are in [`docs/project_plan.md`](docs/project_plan.md), section 11.
+
+**Q1, the hero meta.** The data shows the balance cycle directly: four of the ten heroes whose contest rate rose most in a patch were among the ten that fell most in the next. Jakiro was picked or banned in **86.5%** of 7.40 matches, then fell 79 points in 7.41 (300 picks to 49). Lone Druid in 7.41 was the clearest "ban it, don't play it" hero: banned in 58.6% of matches, picked in 10.7%, and won 66% of the 103 games it was let through.
+
+**Q2, gameplay.** Games got longer in every patch, from **33.6 to 40.9 minutes** on average (+22%), while kills per minute fell 23% and kills per game stayed roughly flat: the same fighting, spread over longer games. Roshan kills rose from 1.34 to 1.98 per match. The early game barely changed (first blood at about 1.5 minutes, first tower at about 10), and side balance stayed within chance of 50%.
+
+**Q3, hero performance.** The most reliable shifts are large-sample ones, such as Tiny's +196 GPM in 7.41 (193 games) and Windranger's -161 in 7.38 (198 games). The most extreme movers are mostly heroes with 20 to 30 games whose numbers swing back the next patch, which looks more like small-sample noise than balance changes. A larger sample is planned.
+
+**Q4, items.** The ten most bought items hardly changed across two years of patches (boots, Tango, Iron Branch, Magic Stick and Wand, Town Portal Scrolls, wards, Clarity). The changes are in sustain: Clarity rose from 51% to 71% of players, and Ring of Health, Ring of Regen and Faerie Fire each gained 10 to 20 points in a single patch, alongside the longer games in Q2.
+
+**Limitations:** one sample of about 1,000 matches per patch; no player positions, so performance changes mix role changes with balance changes; item costs are current, not per patch; Tormentor kills are missing from early parsed data; causes such as nerfs are inferred from the data, not checked against patch notes.
 
 ## Architecture
 
@@ -39,7 +53,7 @@ DuckDB  raw_opendota        raw JSON responses + load metadata, append-only
      ▼
         main_marts          dimensions and facts (star schema)
      ▼
-        main_reports        one table per question (Stage 9)
+        main_reports        one table per question
 ```
 
 **Raw layer principles:** every API response is stored unchanged as JSON, with when it was loaded, the endpoint and the request parameters. Raw tables are append-only, so the warehouse can be rebuilt without calling the API again. All reshaping happens in dbt.
@@ -78,7 +92,21 @@ Patches ran very different lengths (92 to 252 days), and listed matches scale wi
 | `fct_item_purchases` | One row per purchase |
 | `fct_match_objectives` | One row per objective event (buildings, first blood, Roshan, Tormentor) |
 
-Every fact carries `match_id`, `patch_id` and `date_day`, and every key is tested against its dimension.
+| `fct_match_objective_summary` | One row per parsed match: first blood and first tower times, building, Roshan and Tormentor counts |
+| `fct_player_match_items` | One row per player per item bought or held at the end of a match |
+
+Every fact carries `match_id`, `patch_id` and `date_day`, and every key is tested against its dimension. The last two are building blocks for measures that need a step a metric can't do on its own (a median of first-event times, for example).
+
+**Reports** (`models/reports/`): one table per question, each with every rate beside the count it's based on.
+
+| Model | Grain | Answers |
+|---|---|---|
+| `rpt_hero_patch_meta` | One row per hero per patch (every hero, including undrafted ones) | Q1 |
+| `rpt_patch_gameplay` | One row per patch | Q2 |
+| `rpt_hero_patch_performance` | One row per hero per patch | Q3 |
+| `rpt_item_patch_popularity` | One row per item per patch | Q4 |
+
+Every Stage 9 table is shaped for the semantic layer planned for Stage 12: a single-column key, a date to aggregate over, shared key names and counts stored beside every rate.
 
 ## Testing
 
@@ -87,7 +115,8 @@ Tests run at every layer with `dbt build`, each model's tests straight after the
 - **Grain:** every model's key is tested for uniqueness (composite keys with `dbt_utils.unique_combination_of_columns`).
 - **Integrity:** every fact key has a `relationships` test to its dimension, so reports can inner-join safely.
 - **Business rules** as singular tests: every match has exactly 10 players (5 per side); every Captains Mode draft has 10 picks and at most 14 bans; every patch keeps at least 900 matches in scope; `dim_date` has one row per day; patch windows are contiguous with exactly one current patch.
-- **Reconciliation:** player kills never exceed their side's score (holds in all 4,857 matches).
+- **Reconciliation:** player kills never exceed their side's score (holds in all 4,857 matches); report picks match `fct_picks_bans`; purchases match from the fact through to the Q4 report; pick rates add up to exactly 10 per patch (every match has 10 picks).
+- **Report sanity:** every rate is between 0 and 1, and contest rate is never below pick or ban rate.
 - **Known gaps as warnings:** 10 internal items without display names, and 11 final-inventory rows with retired item IDs. Both are explained, and neither reaches a report.
 
 ## Engineering notes
@@ -135,7 +164,7 @@ transform/              dbt project
   models/staging/       staging and base models
   models/intermediate/  the analysis scope
   models/marts/         dimensions and facts
-  models/reports/       one table per question (Stage 9)
+  models/reports/       one table per question
   tests/                singular tests
 docs/                   project plan, decisions and findings
 data/                   DuckDB database and API samples (gitignored)
