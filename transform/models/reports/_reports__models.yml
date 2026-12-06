@@ -95,7 +95,7 @@ models:
         description: True when picks >= 20 (D3). Applies to win rate only; pick, ban and contest rates are always reliable.
         data_tests:
           - not_null
-      - name: picks_prev_patch
+      - name: pick_prev_patch
         description: Picks in the previous in-scope patch; null for 7.37. Shows a hero falling out of (or into) the meta in counts.
       - name: pick_rate_change
         description: pick_rate minus the previous patch's; always shown.
