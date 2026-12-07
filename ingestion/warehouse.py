@@ -17,6 +17,7 @@ def get_connection():
     """Open the project database and make sure the raw schema exists."""
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(DATABASE_PATH))
+    con.execute('set enable_progress_bar = false')
     con.execute(f"CREATE SCHEMA IF NOT EXISTS {RAW_SCHEMA}")
     return con
 

@@ -15,7 +15,11 @@ MAX_ATTEMPTS = 5
 FIRST_RETRY_WAIT_SECONDS = 5.0
 
 
-def get_json(path,params=None):
+class RateLimitError(RuntimeError):
+    """OpenDota kept answering 429 after every retry."""
+
+
+def get_json(path, params=None):
     """Call an OpenDota endpoint and return the parsed JSON."""
     url = BASE_URL + path
 
@@ -36,11 +40,16 @@ def get_json(path,params=None):
         else:
             response.raise_for_status()
             raise RuntimeError(f"Unexpected status {response.status_code} from {url}")
+
+    # Every attempt failed. response holds the last answer, so we can say why.
+    if response.status_code == 429:
+        raise RateLimitError(
+            f"Rate limited on {url} after {MAX_ATTEMPTS} attempts"
+        )
     raise RuntimeError(
         f"Gave up on {url} after {MAX_ATTEMPTS} attempts "
         f"(last status {response.status_code})"
     )
-
 
 
 if __name__ == "__main__":
