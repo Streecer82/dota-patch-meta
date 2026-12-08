@@ -5,7 +5,7 @@ Run from the project root:
     python ingestion/load_reference.py
 """
 
-from api import get_json
+from api import get_json, RateLimitError
 from warehouse import get_connection, create_raw_table, save_response
 
 # (table name, endpoint) for each reference dataset
@@ -31,4 +31,7 @@ def load_reference():
 
 
 if __name__ == "__main__":
-    load_reference()
+    try:
+        load_reference()
+    except RateLimitError:
+        print("Hit OpenDota's rate limit; skipping reference data today.")

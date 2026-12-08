@@ -10,7 +10,7 @@ Run from the project root, with the venv active:
     python ingestion/load_new_matches.py
 """
 
-from api import get_json
+from api import get_json, RateLimitError
 from warehouse import get_connection, create_raw_table, save_response, RAW_SCHEMA
 
 TABLE_NAME = "pro_matches"
@@ -101,4 +101,7 @@ def load_new_matches(max_pages=MAX_PAGES):
 
 
 if __name__ == "__main__":
-    load_new_matches()
+    try:
+        load_new_matches()
+    except RateLimitError:
+        print("Hit OpenDota's rate limit; skipping reference data today.")
