@@ -17,6 +17,8 @@ FIRST_RETRY_WAIT_SECONDS = 5.0
 
 class RateLimitError(RuntimeError):
     """OpenDota kept answering 429 after every retry."""
+class ServerError(RuntimeError):
+    """OpenDota kept answering 5xx after every retry."""
 
 
 def get_json(path, params=None):
@@ -46,8 +48,8 @@ def get_json(path, params=None):
         raise RateLimitError(
             f"Rate limited on {url} after {MAX_ATTEMPTS} attempts"
         )
-    raise RuntimeError(
-        f"Gave up on {url} after {MAX_ATTEMPTS} attempts "
+    raise ServerError(
+        f"Server error on {url} after {MAX_ATTEMPTS} attempts "
         f"(last status {response.status_code})"
     )
 

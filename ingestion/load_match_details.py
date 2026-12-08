@@ -20,13 +20,14 @@ Run from the project root, with the venv active:
 
 import requests
 
-from api import get_json, RateLimitError
+from api import get_json, RateLimitError, ServerError
 from warehouse import get_connection, create_raw_table, save_response, RAW_SCHEMA
 
 TABLE_NAME = "match_details"
 FAILURES_TABLE = "match_detail_failures"
 MAX_MATCHES_PER_RUN = 2500   # stays within the daily API allowance
 PROGRESS_EVERY = 50
+MAX_SERVER_ERRORS_IN_A_ROW = 3
 
 QUEUE_SQL = f"""
     with matches as (
@@ -109,6 +110,7 @@ def load_match_details(max_matches=MAX_MATCHES_PER_RUN):
 
     saved = 0
     failed = 0
+    server_errors_in_a_row = 0
     try:
         for number, match_id in enumerate(to_fetch, start=1):
             path = f"/matches/{match_id}"
@@ -118,6 +120,14 @@ def load_match_details(max_matches=MAX_MATCHES_PER_RUN):
                 # OpenDota's limit, not this match's fault: stop for today, record nothing.
                 print("Hit OpenDota's rate limit; stopping. The next run continues from the queue.")
                 break
+            except ServerError as error:
+                 # One bad match, or OpenDota is down? Several in a row means down.
+                server_errors_in_a_row += 1
+                if server_errors_in_a_row >= MAX_SERVER_ERRORS_IN_A_ROW:
+                    print("Several server errors in a row; OpenDota looks down. Stopping.")
+                    break
+                print(f"  Match {match_id} failed: {error}")
+                continue
             except requests.HTTPError as error:
                 # A problem with this one match (e.g. 404): record it and move on.
                 record_failure(con, match_id, error)
@@ -127,6 +137,7 @@ def load_match_details(max_matches=MAX_MATCHES_PER_RUN):
 
             save_response(con, TABLE_NAME, path, None, data)
             saved += 1
+            server_errors_in_a_row = 0
 
             if number % PROGRESS_EVERY == 0:
                 print(f"Progress: {number} of {len(to_fetch)} done ({failed} failed)")
