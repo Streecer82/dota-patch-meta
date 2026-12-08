@@ -18,9 +18,10 @@ function Write-Log($message) {
 
 function Invoke-Step($name, [scriptblock]$command) {
     Write-Log "=== START: $name ==="
+    $global:LASTEXITCODE = -1                                   # NEW: stays -1 if nothing runs
     & $command 2>&1 | Tee-Object -FilePath $logFile -Append
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "=== FAILED: $name (exit code $LASTEXITCODE). Stopping. ==="
+    if ($global:LASTEXITCODE -ne 0) {                           # CHANGED: added global:
+        Write-Log "=== FAILED: $name (exit code $global:LASTEXITCODE). Stopping. ==="   # CHANGED
         exit 1
     }
     Write-Log "=== DONE: $name ==="
