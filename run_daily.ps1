@@ -6,6 +6,8 @@ $env:PYTHONUNBUFFERED = "1"
 
 $python = ".venv\Scripts\python.exe"
 $dbt    = ".venv\Scripts\dbt.exe"
+$today      = Get-Date -Format 'yyyy-MM-dd'
+$dbtLogDir  = Join-Path $PSScriptRoot "logs\dbt_$today"
 
 New-Item -ItemType Directory -Force -Path logs | Out-Null
 $logFile = "logs\daily_$(Get-Date -Format 'yyyy-MM-dd').log"
@@ -34,6 +36,12 @@ Invoke-Step "Load reference data"  { & $python ingestion\load_reference.py }
 Invoke-Step "Load new matches"     { & $python ingestion\load_new_matches.py }
 Invoke-Step "Load match details"   { & $python ingestion\load_match_details.py }
 # Part B will add: Invoke-Step "Source freshness" { ... dbt source freshness ... }
-Invoke-Step "dbt build"            { Push-Location transform; & "..\$dbt" build; Pop-Location }
-
+Invoke-Step "dbt build" {
+    Push-Location transform
+    & "..\$dbt" build --log-path $dbtLogDir --log-level-file info --log-format-file text
+    Pop-Location
+}
+$summary = Select-String -Path "$dbtLogDir\dbt.log" -Pattern "Done\. PASS=" | Select-Object -Last 1
+if ($summary) { Write-Log "dbt result: $($summary.Line.Trim())" }
+Write-Log "dbt full output: $dbtLogDir\dbt.log"
 Write-Log "Daily run finished"
