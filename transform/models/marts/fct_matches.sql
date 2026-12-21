@@ -50,7 +50,7 @@ joined_table as (
 		m.is_parsed,
 		l.league_id,
 		l.league_name,
-		l.league_tierr
+		l.league_tier
 	from in_scope_matches ism
 	left join matches m on ism.match_id = m.match_id
 	left join leagues l on m.league_id = l.league_id
