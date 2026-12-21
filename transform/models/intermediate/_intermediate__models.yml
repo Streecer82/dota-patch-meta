@@ -21,3 +21,7 @@ models:
         description: The UTC timestamp of when the match started
         data_tests:
           - not_null
+      - name: is_in_original_sample
+        description: flags the loans that were in the original sample version of the data model
+        data_tests:
+          - not_null
