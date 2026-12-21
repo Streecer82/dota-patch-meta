@@ -3,9 +3,9 @@ dota_patch_meta:
   outputs:
     dev:
       type: duckdb
-      path: ../data/dota.duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/dota.duckdb') }}"
       threads: 4
       settings:
         threads: 4
-        memory_limit: 16GB
+        memory_limit: "{{ env_var('DUCKDB_MEMORY_LIMIT', '16GB') }}"
         preserve_insertion_order: false
