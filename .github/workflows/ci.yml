@@ -1,0 +1,43 @@
+name: CI
+
+# When to run: every pull request into main, plus a manual "Run workflow" button.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  dbt-empty-build:
+    name: dbt build (empty)
+    runs-on: ubuntu-latest          # a fresh Linux machine every run
+    timeout-minutes: 15             # stop it if something hangs
+
+    # Same variables as the local rehearsal: an empty database file and a lower memory limit.
+    env:
+      DUCKDB_PATH: ${{ github.workspace }}/data/ci.duckdb
+      DUCKDB_MEMORY_LIMIT: 4GB
+      DBT_PROFILES_DIR: ${{ github.workspace }}/transform
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"     # match your local version
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Create the raw tables, empty
+        run: python ingestion/create_empty_raw_tables.py
+
+      - name: Install dbt packages
+        working-directory: transform
+        run: dbt deps
+
+      - name: Build every model and test against empty data
+        working-directory: transform
+        run: dbt build --empty --exclude "test_name:at_least_one" "tag:needs_data"
