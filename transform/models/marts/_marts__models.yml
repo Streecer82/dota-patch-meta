@@ -201,6 +201,10 @@ models:
           events). Unparsed matches have no objectives or purchase logs, so
           exclude them from objective and purchase metrics only; their result,
           duration and player stats are still valid.
+      - name: is_in_original_sample
+        description: flags the loans that were in the original sample version of the data model
+        data_tests:
+          - not_null
 
   - name: fct_player_match_stats
     description: >

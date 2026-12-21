@@ -38,6 +38,7 @@ joined_table as (
 		ism.match_id,
 		ism.patch_id,
 		ism.started_at_utc,
+		ism.is_in_original_sample,
 		m.duration_seconds,
 		m.radiant_team_id,
 		m.radiant_team_name,
@@ -82,7 +83,8 @@ final as (
 		radiant_score,
 		dire_score,
 		radiant_score + dire_score as total_kills,
-		is_parsed
+		is_parsed,
+		is_in_original_sample
 	from joined_table
 
 )
