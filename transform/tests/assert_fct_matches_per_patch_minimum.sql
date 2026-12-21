@@ -2,7 +2,7 @@ with in_scope_patches as (
 
     select patch_id
     from {{ ref('dim_patches') }}
-    where is_in_scope
+    where is_in_scope and not is_current
 
 ),
 
@@ -19,4 +19,4 @@ select
     coalesce(m.match_count, 0) as match_count
 from in_scope_patches p
 left join match_counts m using (patch_id)
-where coalesce(m.match_count, 0) < 900
+where coalesce(m.match_count, 0) < 2000

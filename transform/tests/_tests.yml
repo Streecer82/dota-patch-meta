@@ -40,3 +40,8 @@ data_tests:
   - name: assert_item_purchases_reconcile
     description: >
       item purchases per patch in rpt_item_patch_popularity reconcile with item purchases per patch in fct_item_purchases
+  - name: assert_matches_have_draft
+    description: >
+      In-scope matches with no rows in fct_picks_bans. OpenDota returns picks_bans as null
+      for a few matches (5 as of 2026-12-20). Warns so the count stays visible; draft shape
+      for matches that do have a draft is checked by assert_captains_mode_draft_shape.
