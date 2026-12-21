@@ -23,6 +23,11 @@ sources:
           for sampled matches, but also holds 1,260 matches from an earlier draw
           that included excluded-tier leagues. Join to match_sample to get
           the sample; don't assume every row is in the sample.
+        config:
+          loaded_at_field: loaded_at
+          freshness:
+            warn_after: {count: 8, period: day}
+            error_after: {count: 15, period: day}
       - name: match_sample
         description: Reproducible sample of 1,000 matches per patch (seed 42), premium and professional leagues only.
       - name: match_detail_failures

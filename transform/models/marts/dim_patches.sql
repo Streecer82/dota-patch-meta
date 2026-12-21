@@ -17,7 +17,7 @@ windows as (
 	select
 		w.*,
 		valid_to_utc is null as is_current,
-		patch_id between 56 and 60 as is_in_scope,
+		patch_id >= {{ var('first_patch_in_scope') }} as is_in_scope,
 		date_diff('days', valid_from_utc, coalesce(valid_to_utc, current_timestamp at time zone 'UTC')) as days_live
 	from windows w
 )

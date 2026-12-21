@@ -22,7 +22,9 @@ clean-targets:         # directories to be removed by `dbt clean`
   - "target"
   - "dbt_packages"
 
-
+# model variables
+vars:
+  first_patch_in_scope: 56   # 7.37, the first patch in scope (D4); later patches are in scope automatically
 # Configuring models
 # Full documentation: https://docs.getdbt.com/docs/configuring-models
 

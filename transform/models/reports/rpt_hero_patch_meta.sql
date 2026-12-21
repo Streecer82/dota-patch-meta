@@ -30,9 +30,10 @@ match_counts as (
 
 	select
 		patch_id,
-		count(*) as matches_in_patch
-	from {{ ref('fct_matches') }}
+		count(distinct match_id) as matches_in_patch
+	from {{ ref('fct_picks_bans') }}
 	group by patch_id
+
 ),
 
 draft_counts as ( 
