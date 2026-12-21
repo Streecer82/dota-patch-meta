@@ -3,13 +3,15 @@ Connecting to the DuckDB warehouse and saving raw API responses.
 """
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 import duckdb
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATABASE_PATH = PROJECT_ROOT / "data" / "dota.duckdb"
+DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "dota.duckdb"
+DATABASE_PATH = Path(os.environ.get("DUCKDB_PATH", DEFAULT_DATABASE_PATH))
 RAW_SCHEMA = "raw_opendota"
 
 
