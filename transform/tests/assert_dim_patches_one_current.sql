@@ -1,3 +1,6 @@
+{{ config(tags=['needs_data']) }}
+-- Exactly one patch is current. Needs real data: on an empty dim_patches there are 0 current patches.
+
 with patches as (
 
     select * from {{ ref("dim_patches") }}
