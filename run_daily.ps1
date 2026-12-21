@@ -41,6 +41,11 @@ Invoke-Step "dbt build" {
     & "..\$dbt" build --log-path $dbtLogDir --log-level-file info --log-format-file text
     Pop-Location
 }
+Invoke-Step "Source freshness" {
+    Push-Location transform
+    & "..\$dbt" source freshness --log-path $dbtLogDir --log-level-file info --log-format-file text
+    Pop-Location
+}
 $summary = Select-String -Path "$dbtLogDir\dbt.log" -Pattern "Done\. PASS=" | Select-Object -Last 1
 if ($summary) { Write-Log "dbt result: $($summary.Line.Trim())" }
 Write-Log "dbt full output: $dbtLogDir\dbt.log"
