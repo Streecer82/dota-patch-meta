@@ -93,6 +93,15 @@ models:
           - not_null:
               config:
                 severity: warn
+      - name: league_id
+        description: The league the match was played in. Matches whose league is missing from stg_opendota__leagues have no tier, so the details queue never fetches them.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_opendota__leagues')
+                field: league_id
+              config:
+                severity: warn
         
   - name: stg_opendota__match_sample
     description: >
