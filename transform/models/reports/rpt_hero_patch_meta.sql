@@ -76,7 +76,7 @@ rates as (
 		bans/nullif(matches_in_patch,0) as ban_rate,
 		contests/nullif(matches_in_patch,0) as contest_rate,
 		wins/nullif(picks,0) as win_rate,
-		picks >= 20 as is_reliable
+		picks >= {{ var('min_reliable_picks') }} as is_reliable
 	from counts
 
 ),

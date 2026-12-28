@@ -68,7 +68,7 @@ averages as (
 		t.total_hero_damage/nullif(t.player_matches,0) as avg_hero_damage,
 		t.total_tower_damage/nullif(t.player_matches,0) as avg_tower_damage,
 		(t.total_kills + t.total_assists) / nullif(t.total_deaths,0) as kda,
-		coalesce(t.player_matches,0) >= 20 as is_reliable
+		coalesce(t.player_matches,0) >= {{ var('min_reliable_picks') }} as is_reliable
 	from base_grain bg
 	left join totals t on bg.patch_id = t.patch_id and bg.hero_id = t.hero_id
 
