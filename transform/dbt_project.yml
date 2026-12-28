@@ -25,6 +25,7 @@ clean-targets:         # directories to be removed by `dbt clean`
 # model variables
 vars:
   first_patch_in_scope: 56   # 7.37, the first patch in scope (D4); later patches are in scope automatically
+  min_reliable_picks: 100  # D3: at 100 picks the 95% margin on a win rate is at most about ±10 points
 # Configuring models
 # Full documentation: https://docs.getdbt.com/docs/configuring-models
 

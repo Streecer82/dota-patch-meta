@@ -92,7 +92,9 @@ models:
                 min_value: 0
                 max_value: 1
       - name: is_reliable
-        description: True when picks >= 20 (D3). Applies to win rate only; pick, ban and contest rates are always reliable.
+        description: >
+          "True when the hero has at least min_reliable_picks (100) picks in the patch: the 95% margin of error on its win rate is then at most about ±10 points. 
+          Win rate and performance changes are only shown when both patches are reliable."
         data_tests:
           - not_null
       - name: pick_prev_patch
@@ -197,7 +199,9 @@ models:
               arguments:
                 min_value: 0
       - name: is_reliable
-        description: True when player_matches >= 20 (D3). False (not null) for heroes not played.
+        description: >
+          "True when the hero has at least min_reliable_picks (100) picks in the patch: the 95% margin of error on its win rate is then at most about ±10 points. 
+          Win rate and performance changes are only shown when both patches are reliable."
         data_tests:
           - not_null
       - name: avg_kills_change
