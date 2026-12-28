@@ -41,6 +41,7 @@ Invoke-Step "dbt build" {
     & "..\$dbt" build --log-path $dbtLogDir --log-level-file info --log-format-file text
     Pop-Location
 }
+Invoke-Step "Refresh serving copy" { & $python ingestion\refresh_serving_db.py }
 Invoke-Step "Source freshness" {
     Push-Location transform
     & "..\$dbt" source freshness --log-path $dbtLogDir --log-level-file info --log-format-file text

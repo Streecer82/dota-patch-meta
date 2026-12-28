@@ -228,3 +228,6 @@ transform/dbt_packages/
 transform/logs/
 .env
 transform/.user.yml
+
+# WrenAI
+.venv-wren/
