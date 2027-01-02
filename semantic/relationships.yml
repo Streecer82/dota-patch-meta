@@ -1,0 +1,115 @@
+relationships:
+- name: fct_match_objective_summary_dim_patches
+  models:
+  - fct_match_objective_summary
+  - dim_patches
+  join_type: many_to_one
+  condition: fct_match_objective_summary.patch_id = dim_patches.patch_id
+- name: fct_match_objective_summary_dim_date
+  models:
+  - fct_match_objective_summary
+  - dim_date
+  join_type: many_to_one
+  condition: fct_match_objective_summary.date_day = dim_date.date_day
+- name: fct_matches_dim_patches
+  models:
+  - fct_matches
+  - dim_patches
+  join_type: many_to_one
+  condition: fct_matches.patch_id = dim_patches.patch_id
+- name: fct_matches_dim_date
+  models:
+  - fct_matches
+  - dim_date
+  join_type: many_to_one
+  condition: fct_matches.date_day = dim_date.date_day
+- name: fct_picks_bans_dim_heroes
+  models:
+  - fct_picks_bans
+  - dim_heroes
+  join_type: many_to_one
+  condition: fct_picks_bans.hero_id = dim_heroes.hero_id
+- name: fct_picks_bans_dim_patches
+  models:
+  - fct_picks_bans
+  - dim_patches
+  join_type: many_to_one
+  condition: fct_picks_bans.patch_id = dim_patches.patch_id
+- name: fct_picks_bans_dim_date
+  models:
+  - fct_picks_bans
+  - dim_date
+  join_type: many_to_one
+  condition: fct_picks_bans.date_day = dim_date.date_day
+- name: fct_player_match_stats_dim_heroes
+  models:
+  - fct_player_match_stats
+  - dim_heroes
+  join_type: many_to_one
+  condition: fct_player_match_stats.hero_id = dim_heroes.hero_id
+- name: fct_player_match_stats_dim_patches
+  models:
+  - fct_player_match_stats
+  - dim_patches
+  join_type: many_to_one
+  condition: fct_player_match_stats.patch_id = dim_patches.patch_id
+- name: fct_player_match_stats_dim_date
+  models:
+  - fct_player_match_stats
+  - dim_date
+  join_type: many_to_one
+  condition: fct_player_match_stats.date_day = dim_date.date_day
+- name: rpt_hero_patch_meta_dim_heroes
+  models:
+  - rpt_hero_patch_meta
+  - dim_heroes
+  join_type: many_to_one
+  condition: rpt_hero_patch_meta.hero_id = dim_heroes.hero_id
+- name: rpt_hero_patch_meta_dim_patches
+  models:
+  - rpt_hero_patch_meta
+  - dim_patches
+  join_type: many_to_one
+  condition: rpt_hero_patch_meta.patch_id = dim_patches.patch_id
+- name: rpt_hero_patch_performance_dim_heroes
+  models:
+  - rpt_hero_patch_performance
+  - dim_heroes
+  join_type: many_to_one
+  condition: rpt_hero_patch_performance.hero_id = dim_heroes.hero_id
+- name: rpt_hero_patch_performance_dim_patches
+  models:
+  - rpt_hero_patch_performance
+  - dim_patches
+  join_type: many_to_one
+  condition: rpt_hero_patch_performance.patch_id = dim_patches.patch_id
+- name: rpt_item_patch_popularity_dim_patches
+  models:
+  - rpt_item_patch_popularity
+  - dim_patches
+  join_type: many_to_one
+  condition: rpt_item_patch_popularity.patch_id = dim_patches.patch_id
+- name: rpt_item_patch_popularity_dim_items
+  models:
+  - rpt_item_patch_popularity
+  - dim_items
+  join_type: many_to_one
+  condition: rpt_item_patch_popularity.item_id = dim_items.item_id
+- name: rpt_patch_gameplay_dim_patches
+  models:
+  - rpt_patch_gameplay
+  - dim_patches
+  join_type: one_to_one
+  condition: rpt_patch_gameplay.patch_id = dim_patches.patch_id
+- name: fct_picks_bans_fct_matches
+  models:
+  - fct_picks_bans
+  - fct_matches
+  join_type: many_to_one
+  condition: fct_picks_bans.match_id = fct_matches.match_id
+- name: fct_player_match_stats_fct_matches
+  models:
+  - fct_player_match_stats
+  - fct_matches
+  join_type: many_to_one
+  condition: fct_player_match_stats.match_id = fct_matches.match_id

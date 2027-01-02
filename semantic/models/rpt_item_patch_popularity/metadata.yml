@@ -1,0 +1,78 @@
+name: rpt_item_patch_popularity
+table_reference:
+  catalog: dota_serving
+  schema: main_reports
+  table: rpt_item_patch_popularity
+primary_key: item_patch_id
+properties:
+  description: 'Q4: one row per item per in-scope patch, for items bought at least once in that patch (so neutral
+    items, which can''t be bought, are excluded). Uses parsed matches only, since unparsed matches have no purchase
+    logs. Assembled items count as purchases. Counts are kept beside each rate so the semantic layer can rebuild
+    them; the median can''t be combined across patches (recalculate it from fct_player_match_items).'
+columns:
+- name: item_patch_id
+  type: TEXT
+  not_null: true
+  properties:
+    description: Surrogate key of item_id and patch_id; the primary entity for the semantic layer.
+- name: patch_id
+  type: INT
+  properties:
+    description: Foreign key to dim_patches.
+- name: patch_name
+  type: TEXT
+  properties:
+    description: Patch version, e.g. 7.37.
+- name: patch_start_date
+  type: DATE
+  properties:
+    description: Patch release date (UTC); the time dimension for the semantic layer.
+- name: item_id
+  type: INT
+  properties:
+    description: Foreign key to dim_items.
+- name: item_name
+  type: TEXT
+  properties:
+    description: Item display name.
+- name: item_cost
+  type: INT
+  properties:
+    description: Current gold cost, not the cost during this patch (D10).
+- name: is_recipe
+  type: BOOLEAN
+  properties:
+    description: True for recipes; filter these out to see only real items.
+- name: player_matches_in_patch
+  type: BIGINT
+  properties:
+    description: Player-matches in parsed in-scope matches (10 per match); the denominator of both rates.
+- name: player_matches_bought
+  type: BIGINT
+  properties:
+    description: Player-matches that bought the item at least once.
+- name: purchase_rate
+  type: DOUBLE
+  properties:
+    description: player_matches_bought / player_matches_in_patch, the share of players who bought it.
+- name: total_purchases
+  type: INT128
+  properties:
+    description: All purchases, so an item bought twice by one player counts twice. Compare with player_matches_bought
+      to see re-buying.
+- name: median_first_purchase_minute
+  type: DOUBLE
+  properties:
+    description: Median minute of each buyer's first purchase; negative = before the horn (0:00).
+- name: player_matches_ended_with
+  type: BIGINT
+  properties:
+    description: Player-matches that ended the match holding the item, bought or not.
+- name: end_inventory_rate
+  type: DOUBLE
+  properties:
+    description: player_matches_ended_with / player_matches_in_patch, the share of players holding it at the end.
+- name: purchase_rank
+  type: BIGINT
+  properties:
+    description: Rank by purchase_rate within the patch (1 = bought by the most players).

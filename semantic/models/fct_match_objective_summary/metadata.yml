@@ -1,0 +1,44 @@
+name: fct_match_objective_summary
+table_reference:
+  catalog: dota_serving
+  schema: main_marts
+  table: fct_match_objective_summary
+primary_key: match_id
+properties:
+  description: 'One row per parsed in-scope match: objective timings and counts summarised from fct_match_objectives.
+    A building block for Q2 and the semantic layer. Counts are 0 when an event never happened; first-event times
+    are null.'
+columns:
+- name: match_id
+  type: BIGINT
+  not_null: true
+  properties:
+    description: OpenDota's match ID; foreign key to fct_matches.
+- name: patch_id
+  type: INT
+  properties:
+    description: Foreign key to dim_patches.
+- name: date_day
+  type: DATE
+  properties:
+    description: Match start date (UTC); foreign key to dim_date. The time dimension for the semantic layer.
+- name: first_blood_minute
+  type: DOUBLE
+  properties:
+    description: Minutes into the match of first blood; null if none recorded.
+- name: first_tower_minute
+  type: DOUBLE
+  properties:
+    description: Minutes into the match when the first tower fell (either side); null if no tower fell.
+- name: buildings_destroyed
+  type: BIGINT
+  properties:
+    description: Number of buildings destroyed (both sides).
+- name: roshan_kills
+  type: BIGINT
+  properties:
+    description: Number of Roshan kills.
+- name: tormentor_kills
+  type: BIGINT
+  properties:
+    description: Number of Tormentor kills.

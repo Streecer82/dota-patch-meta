@@ -1,0 +1,119 @@
+name: rpt_patch_gameplay
+table_reference:
+  catalog: dota_serving
+  schema: main_reports
+  table: rpt_patch_gameplay
+primary_key: patch_id
+properties:
+  description: 'Q2: one row per in-scope patch, describing how games played out. Game length, kills and side balance
+    use every in-scope match; objective measures use parsed matches only (unparsed matches have no objective events).
+    Totals are kept beside averages so the semantic layer can rebuild them. Medians can''t be combined across patches:
+    recalculate them from fct_matches or fct_match_objective_summary. Change columns compare with the previous in-scope
+    patch; null for 7.37.'
+columns:
+- name: patch_id
+  type: INT
+  not_null: true
+  properties:
+    description: Primary key; foreign key to dim_patches.
+- name: patch_name
+  type: TEXT
+  properties:
+    description: Patch version, e.g. 7.37.
+- name: patch_start_date
+  type: DATE
+  properties:
+    description: Patch release date (UTC); the time dimension for the semantic layer.
+- name: days_live
+  type: BIGINT
+  properties:
+    description: Days the patch was live (to today for the current patch).
+- name: matches
+  type: BIGINT
+  properties:
+    description: In-scope matches in the patch.
+- name: parsed_matches
+  type: BIGINT
+  properties:
+    description: In-scope matches with objective and purchase data; the denominator for objective measures.
+- name: total_duration_minutes
+  type: DOUBLE
+  properties:
+    description: Sum of match durations in minutes.
+- name: avg_duration_minutes
+  type: DOUBLE
+  properties:
+    description: total_duration_minutes / matches.
+- name: median_duration_minutes
+  type: DOUBLE
+  properties:
+    description: Median match length. Less affected by very long games than the average.
+- name: total_kills
+  type: INT128
+  properties:
+    description: Sum of total_kills across matches (both sides, including kills not credited to a player).
+- name: avg_total_kills
+  type: DOUBLE
+  properties:
+    description: total_kills / matches.
+- name: kills_per_minute
+  type: DOUBLE
+  properties:
+    description: 'total_kills / total_duration_minutes, a ratio of sums (plan, section 7): long games weigh more
+      than short ones, unlike an average of each match''s rate.'
+- name: radiant_wins
+  type: BIGINT
+  properties:
+    description: Matches won by Radiant.
+- name: radiant_win_rate
+  type: DOUBLE
+  properties:
+    description: radiant_wins / matches. Side balance; 0.5 = even.
+- name: median_first_blood_minute
+  type: DOUBLE
+  properties:
+    description: Median minute of first blood, over parsed matches that had one.
+- name: median_first_tower_minute
+  type: DOUBLE
+  properties:
+    description: Median minute the first tower fell, over parsed matches where one fell.
+- name: avg_buildings_destroyed
+  type: DOUBLE
+  properties:
+    description: Buildings destroyed per parsed match.
+- name: avg_roshan_kills
+  type: DOUBLE
+  properties:
+    description: Roshan kills per parsed match.
+- name: avg_tormentor_kills
+  type: DOUBLE
+  properties:
+    description: Tormentor kills per parsed match.
+- name: avg_duration_minutes_change
+  type: DOUBLE
+  properties:
+    description: avg_duration_minutes minus the previous patch's.
+- name: kills_per_minute_change
+  type: DOUBLE
+  properties:
+    description: kills_per_minute minus the previous patch's.
+- name: median_first_blood_minute_change
+  type: DOUBLE
+  properties:
+    description: median_first_blood_minute minus the previous patch's.
+- name: median_first_tower_minute_change
+  type: DOUBLE
+  properties:
+    description: median_first_tower_minute minus the previous patch's.
+- name: avg_buildings_destroyed_change
+  type: DOUBLE
+  properties:
+    description: avg_buildings_destroyed minus the previous patch's.
+- name: avg_roshan_kills_change
+  type: DOUBLE
+  properties:
+    description: avg_roshan_kills minus the previous patch's.
+- name: avg_tormentor_kills_change
+  type: DOUBLE
+  properties:
+    description: avg_tormentor_kills minus the previous patch's.

@@ -1,0 +1,37 @@
+name: dim_items
+table_reference:
+  catalog: dota_serving
+  schema: main_marts
+  table: dim_items
+primary_key: item_id
+properties:
+  description: 'One row per item ID: every item in the current item list, plus IDs that appear in final items but
+    are missing from that list (retired items), named ''Unknown Item (ID n)'' with is_known = false. Items without
+    a display name use their key as the name.'
+columns:
+- name: item_id
+  type: INT
+  not_null: true
+  properties:
+    description: OpenDota's item ID (eg. 38 = Clarity)
+- name: item_key
+  type: TEXT
+  properties:
+    description: varchar descriptor used to match on stg_opendota__player_purchases
+- name: item_name
+  type: TEXT
+  properties:
+    description: Name of item the player sees
+- name: item_cost
+  type: INT
+  properties:
+    description: Current gold cost (as of the latest load, not per patch). NULL for unknown items.
+- name: is_known
+  type: BOOLEAN
+  properties:
+    description: true for all item in the stg_opendota__items and false for ones missing from there and showing
+      in stg_opendota__player_final_items
+- name: is_recipe
+  type: BOOLEAN
+  properties:
+    description: subcategory of item identified by item_key starting with recipe
