@@ -7,7 +7,7 @@ models:
       hero nobody drafted shows 0 rather than disappearing). Pick, ban and
       contest rates are over every match in the patch, so they are reliable for
       any hero. Win rate is over the hero's own picks, so it is flagged by
-      is_reliable (D3: 20+ picks). Change columns compare with the previous
+      is_reliable (D3: 100+ picks). Change columns compare with the previous
       in-scope patch; null for 7.37.
     data_tests:
       - dbt_utils.expression_is_true:
@@ -44,7 +44,7 @@ models:
       - name: hero_name
         description: Hero display name.
       - name: matches_in_patch
-        description: In-scope matches in the patch; the denominator of pick, ban and contest rates.
+        description: In-scope matches in the patch with a recorded draft; the denominator of pick, ban and contest rates.
         data_tests:
           - not_null
       - name: picks
@@ -97,7 +97,7 @@ models:
           Win rate and performance changes are only shown when both patches are reliable."
         data_tests:
           - not_null
-      - name: pick_prev_patch
+      - name: pick_previous_patch
         description: Picks in the previous in-scope patch; null for 7.37. Shows a hero falling out of (or into) the meta in counts.
       - name: pick_rate_change
         description: pick_rate minus the previous patch's; always shown.
@@ -106,7 +106,7 @@ models:
       - name: contest_rate_change
         description: contest_rate minus the previous patch's; always shown.
       - name: win_rate_change
-        description: win_rate minus the previous patch's; null unless the hero has 20+ picks in both patches (D3).
+        description: win_rate minus the previous patch's; null unless the hero has 100+ picks in both patches (D3).
       - name: contest_rank
         description: Rank by contest_rate within the patch (1 = most contested).
         data_tests:
@@ -117,7 +117,7 @@ models:
       Q3: one row per hero per in-scope patch (every hero in every patch), with
       per-game performance averages. Totals are kept beside each average so the
       semantic layer can rebuild averages from sums. Averages are null when the
-      hero wasn't played; check is_reliable (D3: 20+ games) before comparing.
+      hero wasn't played; check is_reliable (D3: 100+ games) before comparing.
       Change columns compare averages with the previous in-scope patch, and are
       null unless the hero is reliable in both patches.
     columns:
@@ -166,6 +166,18 @@ models:
         description: Sum of assists; 0 if not played.
         data_tests:
           - not_null
+      - name: total_gold_per_min
+        description: Sum of each game's GPM across the hero's games; 0 if not played. Only useful for rebuilding the average (divide by player_matches).
+      - name: total_xp_per_min
+        description: Sum of each game's XPM across the hero's games; 0 if not played. Only useful for rebuilding the average (divide by player_matches).
+      - name: total_last_hits
+        description: Sum of last hits; 0 if not played.
+      - name: total_net_worth
+        description: Sum of end-of-game net worth; 0 if not played.
+      - name: total_hero_damage
+        description: Sum of damage dealt to enemy heroes; 0 if not played.
+      - name: total_tower_damage
+        description: Sum of damage dealt to buildings; 0 if not played.
       - name: avg_kills
         description: total_kills / player_matches; null if not played.
         data_tests:
