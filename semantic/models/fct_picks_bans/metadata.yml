@@ -1,0 +1,47 @@
+name: fct_picks_bans
+table_reference:
+  catalog: dota_serving
+  schema: main_marts
+  table: fct_picks_bans
+primary_key:
+- match_id
+- pick_ban_order
+properties:
+  description: One row per pick or ban per in-scope match. Captains Mode drafts have 10 picks (5 per side) and up
+    to 14 bans; a few matches have 13 bans, most likely a ban skipped when a captain ran out of time.
+columns:
+- name: match_id
+  type: BIGINT
+  not_null: true
+  properties:
+    description: OpenDota's Match ID, foreign key to fct_matches.match_id
+- name: pick_ban_order
+  type: INT
+  not_null: true
+  properties:
+    description: The order of the pick or ban in the draft, starting at 0. Unique within a match.
+- name: patch_id
+  type: INT
+  properties:
+    description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+- name: date_day
+  type: DATE
+  properties:
+    description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+- name: hero_id
+  type: INT
+  properties:
+    description: OpenDota's Hero ID, foreign key to dim_heroes.hero_id
+- name: side
+  type: TEXT
+  properties:
+    description: Side that made the pick or ban (radiant or dire), from the draft's team number (0 = Radiant).
+- name: is_pick
+  type: BOOLEAN
+  properties:
+    description: True if the row is a pick, false if it's a ban
+- name: is_win
+  type: BOOLEAN
+  properties:
+    description: True if the side that made this pick or ban won the match (side = winning_side). For a ban, it
+      describes the banning side's result, not the banned hero. Hero win rate (Q1) uses picks only.

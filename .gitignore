@@ -228,3 +228,8 @@ transform/dbt_packages/
 transform/logs/
 .env
 transform/.user.yml
+
+# WrenAI
+.venv-wren/
+# Wren profiles (hold a machine-specific path); target/ and *.duckdb are ignored above
+semantic/.wren/

@@ -1,0 +1,98 @@
+name: fct_matches
+table_reference:
+  catalog: dota_serving
+  schema: main_marts
+  table: fct_matches
+primary_key: match_id
+properties:
+  description: 'One row per in-scope match (every eligible Captains Mode match: int_matches_in_scope). Match results,
+    duration, scores and league; the parent of every other fact.'
+columns:
+- name: match_id
+  type: BIGINT
+  not_null: true
+  properties:
+    description: OpenDota's Match ID
+- name: patch_id
+  type: INT
+  properties:
+    description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
+- name: date_day
+  type: DATE
+  properties:
+    description: The date of the match, derived from started_at_utc, foreign key to dim_date.date_day
+- name: started_at_utc
+  type: TIMESTAMPNTZ
+  properties:
+    description: The UTC timestamp of when the match started
+- name: duration_seconds
+  type: BIGINT
+  properties:
+    description: Match length in seconds.
+- name: duration_minutes
+  type: DOUBLE
+  properties:
+    description: Match length in minutes (duration_seconds / 60), not rounded.
+- name: league_id
+  type: BIGINT
+  properties:
+    description: OpenDota's League ID (from match details). No league dimension; name and tier are carried on this
+      table.
+- name: league_name
+  type: TEXT
+  properties:
+    description: League name, from stg_opendota__leagues.
+- name: league_tier
+  type: TEXT
+  properties:
+    description: premium or professional (other tiers excluded before sampling, decision D2).
+- name: radiant_team_id
+  type: BIGINT
+  properties:
+    description: OpenDota team ID for the radiant side; null when the side isn't a registered team. Teams are out
+      of scope (plan, section 1); kept for reference.
+- name: radiant_team_name
+  type: TEXT
+  properties:
+    description: radiant team name; can be null for unregistered teams.
+- name: dire_team_id
+  type: BIGINT
+  properties:
+    description: OpenDota team ID for the dire side; null when the side isn't a registered team. Teams are out of
+      scope (plan, section 1); kept for reference.
+- name: dire_team_name
+  type: TEXT
+  properties:
+    description: dire team name; can be null for unregistered teams.
+- name: is_radiant_win
+  type: BOOLEAN
+  properties:
+    description: True if Radiant won, false if Dire won. winning_side gives the same result as a word.
+- name: winning_side
+  type: TEXT
+  properties:
+    description: The side that won the match, radiant or dire. Determined by is_radiant_win in the match details.
+- name: radiant_score
+  type: INT
+  properties:
+    description: 'Radiant''s kill score as shown in-game: Dire hero deaths credited to Radiant. Can exceed the sum
+      of Radiant players'' kills, because deaths to towers or creeps count for the team but no player (Stage 3 finding).'
+- name: dire_score
+  type: INT
+  properties:
+    description: Dire's kill score; same definition as radiant_score.
+- name: total_kills
+  type: INT
+  properties:
+    description: 'radiant_score + dire_score: all hero kills in the match, including those not credited to a player.
+      Use this for kills per minute (plan, section 7), not the sum of player kills.'
+- name: is_parsed
+  type: BOOLEAN
+  properties:
+    description: True when OpenDota parsed the match replay (the match has objective events). Unparsed matches have
+      no objectives or purchase logs, so exclude them from objective and purchase metrics only; their result, duration
+      and player stats are still valid.
+- name: is_in_original_sample
+  type: BOOLEAN
+  properties:
+    description: flags the loans that were in the original sample version of the data model

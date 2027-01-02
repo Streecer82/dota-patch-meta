@@ -1,0 +1,31 @@
+name: dim_heroes
+table_reference:
+  catalog: dota_serving
+  schema: main_marts
+  table: dim_heroes
+primary_key: hero_id
+properties:
+  description: One row per hero, with the primary_attribute decoded to word eg. str = Strength
+columns:
+- name: hero_id
+  type: INT
+  not_null: true
+  properties:
+    description: OpenDota's Hero ID, eg. 155 = Largo
+- name: hero_name
+  type: TEXT
+  properties:
+    description: Hero's name the player sees
+- name: hero_internal_name
+  type: TEXT
+  properties:
+    description: Hero's name the internal system uses
+- name: primary_attribute
+  type: TEXT
+  properties:
+    description: Hero's primary attribute (Strength, Agility, Intelligence or Universal), decoded from str / agi
+      / int / all.
+- name: attack_type
+  type: TEXT
+  properties:
+    description: attack style of melee or ranged

@@ -4,7 +4,7 @@ models:
   - name: dim_patches
     description:  >
       One row per patch, with the window each patch was live for. Every patch
-      is included; is_in_scope marks the five analysed (7.37-7.41, D1).
+      is included; is_in_scope marks the patches analysed (7.37 onwards, D1).
     columns:
       - name: patch_id
         description: OpenDota's patch ID (e.g. 56 = 7.37).
@@ -23,7 +23,7 @@ models:
       - name: is_current
         description: True for the latest patch only.
       - name: is_in_scope
-        description: True for patches 56-60 (7.37-7.41), the patches analysed.
+        description: True for the patches analysed, 7.37 (patch_id 56) onwards. Later patches are in scope automatically (D1).
       - name: previous_patch_id
         description: The patch released before this one; NULL for the first patch.
         data_tests:
@@ -120,7 +120,7 @@ models:
 
   - name: fct_matches
     description: >
-      One row per in-scope match (sampled, Captains Mode: int_matches_in_scope).
+      One row per in-scope match (every eligible Captains Mode match: int_matches_in_scope).
       Match results, duration, scores and league; the parent of every other fact.
     columns:
       - name: match_id
@@ -130,7 +130,7 @@ models:
           - not_null
           - dbt_utils.at_least_one
       - name: patch_id
-        description: OpenDota's Patch ID (from the sample), foreign key to dim_patches.patch_id
+        description: OpenDota's Patch ID (from the match), foreign key to dim_patches.patch_id
         data_tests:
           - not_null
           - relationships:
@@ -149,12 +149,16 @@ models:
         description: The UTC timestamp of when the match started
         data_tests:
           - not_null
+      - name: duration_seconds
+        description: Match length in seconds.
+      - name: duration_minutes
+        description: Match length in minutes (duration_seconds / 60), not rounded.
       - name: league_id
         description: OpenDota's League ID (from match details). No league dimension; name and tier are carried on this table.
       - name: league_name
         description: League name, from stg_opendota__leagues.
       - name: league_tier
-        description: premium or professional (other tiers excluded before sampling, decision D2).
+        description: premium or professional; other tiers are excluded by the scope rule (D2).
         data_tests:
           - not_null
           - accepted_values:
@@ -174,6 +178,8 @@ models:
           registered team. Teams are out of scope (plan, section 1); kept for reference.
       - name: dire_team_name
         description: dire team name; can be null for unregistered teams.
+      - name: is_radiant_win
+        description: True if Radiant won, false if Dire won. winning_side gives the same result as a word.
       - name: radiant_score
         description: >
           Radiant's kill score as shown in-game: Dire hero deaths credited to
@@ -202,7 +208,7 @@ models:
           exclude them from objective and purchase metrics only; their result,
           duration and player stats are still valid.
       - name: is_in_original_sample
-        description: flags the loans that were in the original sample version of the data model
+        description: True for the 4,857 matches in the original Stage 5 sample, so the Stage 9 findings can be reproduced.
         data_tests:
           - not_null
 
@@ -268,6 +274,28 @@ models:
         description: True if the player's side won (is_radiant = is_radiant_win); null only if the match has no result.
         data_tests:
           - not_null
+      - name: kills
+        description: Enemy heroes the player killed.
+      - name: deaths
+        description: Times the player died.
+      - name: assists
+        description: Enemy hero kills the player assisted.
+      - name: last_hits
+        description: Last hits the player had by the end of the match.
+      - name: denies
+        description: Denies the player had by the end of the match (killing allied units so the enemy misses the gold and experience).
+      - name: gold_per_min
+        description: The player's average gold earned per minute over the match (GPM).
+      - name: xp_per_min
+        description: The player's average experience earned per minute over the match (XPM).
+      - name: net_worth
+        description: The player's net worth at the end of the match, in gold.
+      - name: hero_damage
+        description: Damage the player dealt to enemy heroes.
+      - name: tower_damage
+        description: Damage the player dealt to enemy buildings.
+      - name: hero_level
+        description: The hero's level at the end of the match.
 
   - name: fct_picks_bans
     description: >
