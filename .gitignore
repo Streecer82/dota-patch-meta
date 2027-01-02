@@ -231,3 +231,5 @@ transform/.user.yml
 
 # WrenAI
 .venv-wren/
+# Wren profiles (hold a machine-specific path); target/ and *.duckdb are ignored above
+semantic/.wren/
