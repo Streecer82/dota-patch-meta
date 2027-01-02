@@ -4,7 +4,9 @@
 
 Build an end-to-end analytics pipeline that shows how each Dota 2 patch changes professional play: which heroes are picked, banned and win; how games are played; how heroes perform; and which items are bought.
 
-Python pulls professional match data from the OpenDota API into DuckDB. dbt Core turns it into a tested star schema and reporting tables. A scheduled run on the local PC keeps it up to date every week; GitHub Actions checks every pull request.
+Python pulls professional match data from the OpenDota API into DuckDB. dbt Core turns it into a tested star schema and reporting tables. A scheduled run on the local PC keeps it up to date every week; GitHub Actions checks every pull request. A semantic layer (Wren) describes the marts and reports, and an AI agent (Claude Code) answers questions in plain English through it.
+
+**Project status (2027-01-02): complete.** Stages 1 to 12 are done. Optional next steps are in section 9.
 
 Audience: hiring managers and interviewers reviewing the repository, and Dota fans who want to understand the pro meta.
 
@@ -89,6 +91,10 @@ The `/explorer` endpoint (SQL against OpenDota's database) is deliberately not u
 | New patch (Stage 11) | Patch 61 (released about 2026-11-19) arrived during the backfill. The patch relationships test caught 125 matches with an unknown patch before the reference data knew it and stopped the build; the next reference load fixed it |
 | Matches with no draft (Stage 11) | 5 matches return `picks_bans: null` from OpenDota (7929545363, 7929556224, 8330293034, 8395958680, 8866547078; patches 56, 58, 60). They stay in scope (player stats are valid); draft rates divide by matches with a recorded draft (D13) |
 | Leagues (Stage 11) | Every league in the match list exists in the leagues table (relationships test passes), so the queue skipped nothing for an unknown league |
+| Scope size (Stage 12) | `fct_matches` has 35,356 matches of 37,674 with details in staging: the scope rule (Captains Mode, premium/professional) removes 2,318. Raw `match_details` has 37,681 rows against 37,674 in the base model: the 7 extra are re-fetched matches, and the base model keeps one per match |
+| Kills off-by-one (Stage 12) | Match 9161954916 (2026-12-22): Radiant's player kills (10) exceed its score (9), the first failure of the kills-within-score test in about 35,000 matches. An off-by-one like the Stage 3 kill-log mismatch; possibly a reincarnation or clone edge case (unverified). The test stays at warn |
+| Serving copy (Stage 12) | The 12 tables Wren reads (dimensions, match-level facts, reports) are 16.5 MB, against 609 MB with the item-level facts (about 28 million rows) and about 3 GB for the full database |
+| Semantic layer (Stage 12) | Wren's MDL was generated from the serving copy, with column descriptions copied from the dbt YAML and 19 relationships. Known answers checked through Claude Code (most contested hero per patch, Jakiro 7.40 → 7.41, Radiant win rate, top items, Lone Druid's reliability) |
 | Scheduled run (Stage 11) | Task Scheduler's console didn't pass dbt's output to the log; fixed by having dbt write its own log (`--log-path`) and copying its summary line into the run log |
 | CI (Stage 11) | `dbt build --empty` against empty raw tables runs every model and 255 tests in about 1 minute on GitHub. Under `--empty`, `ref()`s inside tests return no rows too, so row-count tests are excluded (D14) |
 | Rate limits | Repeated 429s even at one call every 2 seconds. The loaders stop cleanly on a sustained rate limit and resume next run |
@@ -100,6 +106,7 @@ The `/explorer` endpoint (SQL against OpenDota's database) is deliberately not u
 4. The 93 final-inventory item IDs missing from the item list: which IDs, which patches.
 5. Jakiro's double cycle (up 7.38, down 7.39, up 7.40, down 7.41) and the other top risers that fell: check against patch notes.
 6. Reports pair every current hero with every patch, so heroes released later appear in earlier patches with 0 picks (1-3 per patch). Rates are unaffected (denominators are matches); "heroes in patch" is overstated.
+7. Match 9161954916: which heroes were in it (Wraith King, Meepo or Arc Warden would support the reincarnation or clone explanation for the kills off-by-one).
 
 ---
 
@@ -115,9 +122,18 @@ Python ingestion  ->  DuckDB raw schema (JSON responses + load metadata)
 dbt Core:  staging (views + incremental)  ->  intermediate (scope)  ->  marts (tables)  ->  reports (tables)
      |
      v
-Weekly: run_daily.ps1 via Windows Task Scheduler (loaders, dbt build, dbt source freshness)
+     |  refresh_serving_db.py
+     v
+data/serving/dota_serving.duckdb (read-only copy: dimensions, match-level facts, reports)
+     |
+     v
+Wren semantic layer (semantic/: models, relationships, descriptions, business rules)
+     |
+     v
+Claude Code: answers questions in plain English, with the SQL behind each answer
+
+Weekly: run_daily.ps1 via Windows Task Scheduler (loaders, dbt build, serving copy, dbt source freshness)
 Every pull request: GitHub Actions CI (dbt build --empty); branch protection on main
-Next: semantic layer + AI chatbot (Stage 12)
 ```
 
 Raw layer principles:
@@ -252,7 +268,13 @@ Each stage on its own Git branch, merged with a pull request.
 | 9 | Reporting models (Q1-Q4) and semantic-layer building blocks (D11) (done) |
 | 10 | Incremental models for the expensive JSON parsing, proven equal to a full refresh (done) |
 | 11 | Full coverage and automation (done): eligible-match queue and backfill (A), weekly scheduled run with logs and freshness (C), scope and tests for growing data and new patches (B), CI on pull requests with branch protection (D); findings refreshed on full coverage. Part E (Dagster) optional, deferred |
-| 12 | Semantic layer (metrics defined once, from section 7) and an AI chatbot that answers questions by querying it (D5); documentation, README, dbt docs |
+| 12 | (done) Semantic layer and AI chatbot (D5): a read-only serving copy refreshed by the weekly run (D16); a Wren project (`semantic/`) with 12 models, 19 relationships, descriptions from the dbt YAML and business rules; Claude Code answers through it. README and plan updated with the final state |
+
+Optional next steps (not planned):
+- Part E: orchestration with Dagster (loaders and dbt models as assets in one lineage graph).
+- Checking the causes in the findings against patch notes (section 4, still to check).
+- Player positions, to separate role changes from balance changes in Q3.
+- One source for column descriptions (currently copied from the dbt YAML into `semantic/models`; re-sync after changes).
 
 ---
 
@@ -264,7 +286,7 @@ Each stage on its own Git branch, merged with a pull request.
 | D2 | Leagues | Premium and professional only (revised 2026-11-17 after 1,260 of 3,628 sampled details were in `excluded` leagues) |
 | D3 | Reliability threshold for hero win rate and performance | **Revised 2026-12-28: 100 picks** (`var('min_reliable_picks')`), was 20. At 100 picks the 95% margin of error on a win rate is at most about ±10 points (worst case 50%: 1.96 × √(0.25/100)); at 20 it was ±22. Fixed count rather than a share of the patch, because precision depends on the number of games, not the patch size. Win rate and performance are shown with `is_reliable` = false below the bar; their changes are NULL unless reliable in both patches. Pick, ban and contest rates are never gated. Result: reliable hero-patches 123 / 106 / 125 / 73 / 92 for 7.37-7.41. Considered and not used: margin-of-error columns and significance flags (more than this project needs) |
 | D4 | Coverage | Revised 2026-12-06, done 2026-12-20: full coverage of every eligible match, history included. The original sample is kept and flagged (`is_in_original_sample`) |
-| D5 | Presentation layer | A semantic layer plus an AI chatbot instead of a dashboard (revised 2026-12-03). Options to choose at Stage 12: MetricFlow (dbt-native), Wren AI (imports dbt, MCP), anfra (AMQL over a DuckDB file, MCP). The Stage 9 table design (D11) suits all three |
+| D5 | Presentation layer | A semantic layer plus an AI chatbot instead of a dashboard (revised 2026-12-03). **Resolved 2026-12-28: Wren AI** (Apache 2.0), its agent-driven CLI (`pip install wrenai`, no Docker) in its own virtual environment (`.venv-wren`), with **Claude Code** as the chatbot (included in the Claude Pro plan). Considered: MetricFlow (dbt-native and the strongest for interviews, but the local chatbot connection would be custom work) and anfra (closest to the goal, with governed metrics and agent-built apps, but very new and with metrics outside dbt). Wren was chosen for its semantic model imported from the dbt project, its business-rules layer and a setup that runs on Windows without Docker. Only the Wren discovery skill was installed; a flagged third-party helper skill (`find-skills`) was not |
 | D6 | Where the database lives for scheduled runs | **Confirmed in Stage 11:** the local PC (Windows Task Scheduler), where the DuckDB file lives; GitHub Actions only runs CI against an empty database. Alternatives: MotherDuck, or caching the file in GitHub Actions |
 | D7 | Player SCD Type 2 dimension | Deferred: not needed by the chosen questions |
 | D8 | New matches | **Revised 2026-12-21: every new eligible match, loaded weekly** (was daily). Reports are up to a week behind, fine for a meta that changes per patch; the loaders cope with any gap |
@@ -274,6 +296,7 @@ Each stage on its own Git branch, merged with a pull request.
 | D12 | The live patch | Decided 2026-12-20: stays in scope, labelled by `dim_patches.is_current`. Tests and comparisons that need complete data filter on it (e.g. the per-patch minimum checks finished patches only); it is not excluded |
 | D13 | Rate denominators | Decided 2026-12-21: a rate divides by the rows where the measured thing was recorded. Draft rates divide by matches with a recorded draft (`count(distinct match_id)` from `fct_picks_bans`), so the 5 draftless matches don't understate them |
 | D14 | CI | Decided 2026-12-22: `dbt build --empty` on every pull request against empty raw tables created from an exported schema (`ci/raw_schema.sql`); database path and memory from environment variables; row-count tests excluded (`test_name:at_least_one`, tag `needs_data`); branch protection requires the check and a pull request for every change |
+| D16 | What the semantic layer reads | Decided 2026-12-28: a read-only **serving copy**, `data/serving/dota_serving.duckdb`, refreshed by `refresh_serving_db.py` after `dbt build` in the weekly run. It holds 12 tables (four dimensions, four match-level facts, four reports); the item-level facts (about 28 million rows) are left out because `rpt_item_patch_popularity` covers item questions. Built in a temporary file outside the folder and swapped in. Its own folder because Wren opens every `.duckdb` file in the folder its profile points at. Reasons: no lock conflicts with the weekly run, the agent only sees clean and tested tables, and a fixed list means a new mart reaches the chatbot only when chosen. The Wren profile (machine-specific path) is not committed |
 | D15 | Shared rules as project variables | `first_patch_in_scope` (56) and `min_reliable_picks` (100) in `dbt_project.yml`, so each rule lives in one place and no intermediate model depends on a mart |
 
 ---
